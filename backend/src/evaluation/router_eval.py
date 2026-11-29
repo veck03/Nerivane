@@ -53,6 +53,7 @@ def load_evaluation_dataset(path: Path = DEFAULT_DATASET_PATH) -> list[dict[str,
                 f"allowed values are {allowed}."
             )
         record["expected_route"] = expected_route
+    print("dataset loaded\n")
     return records
 
 
@@ -62,6 +63,9 @@ def evaluate_router(
 ) -> dict[str, Any]:
     """Score answer-source routing, keeping abstention labels out of route accuracy."""
     results = []
+    i=0
+    l = len(records)
+
     for record in records:
         expected = record["expected_route"]
         if expected == "ABSTAIN":
@@ -97,6 +101,10 @@ def evaluate_router(
             "correct": correct,
             "error": error,
         })
+        i = i+1
+        print(f"\rCompleted: {i} out of {l}", end="", flush=True)
+    print("\nDone!")
+        
 
     scored = [item for item in results if item["status"] == "scored"]
     correct_count = sum(item["correct"] is True for item in scored)

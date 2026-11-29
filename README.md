@@ -87,6 +87,25 @@ uv sync
 
 ## Start the application
 
+### Run the backend in Docker
+
+Docker Compose builds and runs only the FastAPI backend. The React frontend can run
+elsewhere; set `CORS_ORIGINS` to its full origin (scheme, host, and port), for
+example `https://research.example.com`. Local Vite origins are allowed by default.
+
+Configure `backend/.env` as described above, then from the repository root run:
+
+```powershell
+docker compose up --build -d
+```
+
+The API is available on port 8000 (`http://localhost:8000/docs`). Set `API_PORT`
+to change the host port. Compose persists the paper index and downloaded files in
+`backend-data`, and caches Hugging Face models in `huggingface-cache`; the local
+`data/` directory is mounted read-only so the master Zarr dataset is available to
+data queries. The first startup downloads the embedding model and may take a few
+minutes. To stop the service, run `docker compose down` from the repository root.
+
 Start the backend in one terminal:
 
 ```powershell
@@ -149,6 +168,22 @@ Run the raw ocean data agent:
 uv run python run_data_agent.py
 ```
 
+Run the initial router evaluation stage:
+
+```powershell
+uv run python run_router_evaluation.py
+```
+
+It calls the existing Groq router and writes `backend/evaluation_results/router_eval_report.md`. Route selection is measured separately from `answerable` / `expected_behavior`; abstention belongs to end-to-end evaluation. Pass `--dataset` or `--output` to select different paths.
+
+Run LLM-as-a-judge hybrid retrieval evaluation:
+
+```powershell
+uv run python run_retrieval_judge_evaluation.py
+```
+
+It judges each retrieved chunk's content for eligible answerable PAPER/BOTH questions, batches chunks per question, and caches valid judgments in `backend/evaluation_results/retrieval_judgments_cache.json`. The report is written to `backend/evaluation_results/retrieval_judge_report.md`. K defaults to 5. Use `--rerank` or `--no-rerank` to override `RERANKER_ENABLED` for a run, and `--judge-model MODEL` to override `GROQ_CHAT_MODEL`. No expected relevance labels or document ID mapping are needed.
+
 Open the dataset inspection notebooks using the backend environment:
 
 ```powershell
@@ -158,6 +193,8 @@ uv run jupyter lab ..\notebooks
 ## Retrieval and citation notes
 
 - Dense paper retrieval uses the same local MiniLM model used during ingestion; BM25 keyword ranks are fused with dense results.
+- Hybrid retrieval reranks up to 20 diversified candidates with a local Sentence Transformers cross-encoder before returning the requested top chunks. The model loads on the first paper query and is cached for later queries. Its scores are ranking scores, not probabilities.
+- Configure reranking in `backend/.env`: `RERANKER_ENABLED` defaults to `true`, `RERANKER_MODEL` defaults to `cross-encoder/ms-marco-MiniLM-L6-v2`, and `RERANKER_CANDIDATE_LIMIT` defaults to `20`. Set reranking to `false` to use hybrid ranking alone. The first use downloads the model from Hugging Face if it is not cached, so it needs network access.
 - Retrieval prefers up to two chunks per paper, then fills remaining result slots when fewer papers are available.
 - Citation labels and page numbers are checked against the retrieved chunks. This catches unknown labels and pages but does not prove that an excerpt supports a claim.
 - The optional claim-support check asks the Groq model to classify claims as supported, unsupported, or unclear. Treat this as a review aid.

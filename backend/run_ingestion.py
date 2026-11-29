@@ -11,7 +11,7 @@ from src.ingestion.pipeline import run_pipeline
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
-QUERY = "ocean temperature profile"
+QUERY = "Argo float"
 LIMIT = 25
 MAILTO = os.getenv("MAIL_TO", "").strip() or None
 

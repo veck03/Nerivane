@@ -36,7 +36,8 @@ def main() -> None:
     report = render_router_report(summary, args.dataset)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(report, encoding="utf-8")
-    print(report)
+    # Escape uncommon Unicode for legacy Windows consoles; the saved report is UTF-8.
+    print(report.encode("ascii", errors="backslashreplace").decode("ascii"))
     print(f"Report written to: {args.output}")
 
 

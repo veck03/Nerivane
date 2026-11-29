@@ -41,7 +41,7 @@ def run_pipeline(query: str, limit: int, mail_to: str | None = None) -> dict[str
             pages = extract_pages(pdf_path)
             if not pages:
                 raise RuntimeError("PDF contained no extractable text")
-            chunks = split_pages(pages)
+            chunks = split_pages(pages, title=paper["title"])
             if not chunks:
                 raise RuntimeError("PDF produced no text chunks")
             texts = [chunk["text"] for chunk in chunks]
