@@ -8,14 +8,6 @@ services:
     env_file:
       - path: ./backend/.env
         required: false
-    environment:
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
     volumes:
-      - backend-data:/app/data
-      - huggingface-cache:/models/huggingface
-      - ./data:/data:ro
+      - ./data/legacy_dataset/processed/ocean_q1_2020.zarr:/data/legacy_dataset/processed/ocean_q1_2020.zarr:ro
     restart: unless-stopped
-
-volumes:
-  backend-data:
-  huggingface-cache:

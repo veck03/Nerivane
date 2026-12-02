@@ -1,4 +1,4 @@
-"""Extract page text from PDFs with PyMuPDF."""
+"""Extract page text from in-memory PDF bytes with PyMuPDF."""
 
 from pathlib import Path
 import re
@@ -30,10 +30,15 @@ def filter_back_matter(pages: list[dict[str, int | str]]) -> list[dict[str, int 
     return kept_pages
 
 
-def extract_pages(pdf_path: Path) -> list[dict[str, int | str]]:
+def extract_pages(pdf_source: bytes | Path) -> list[dict[str, int | str]]:
     """Read nonempty PDF pages and remove back matter before chunking."""
     pages = []
-    with fitz.open(pdf_path) as document:
+    document = (
+        fitz.open(stream=pdf_source, filetype="pdf")
+        if isinstance(pdf_source, bytes)
+        else fitz.open(pdf_source)
+    )
+    with document:
         for page_number, page in enumerate(document, start=1):
             text = page.get_text("text").strip()
             if text:

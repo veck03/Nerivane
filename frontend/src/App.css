@@ -258,28 +258,6 @@
 .source-excerpt summary { width: fit-content; color: #397d75; cursor: pointer; }
 .source-excerpt p { margin: 7px 0 0; line-height: 1.6; white-space: pre-wrap; }
 
-.paper-filters {
-  min-height: 32px;
-  margin-bottom: 8px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #718780;
-  font-size: 10px;
-}
-.paper-filters > span:first-child { font-weight: 700; }
-.paper-filters input {
-  width: 72px;
-  padding: 5px 7px;
-  border: 1px solid var(--border-color);
-  border-radius: 7px;
-  color: #30464c;
-  background: var(--content-on-primary);
-  font: inherit;
-  font-size: 10px;
-}
-.filter-separator { color: #9aa9a7; }
-.filter-hint { margin-left: auto; color: #9aa9a7; }
 .verify-option { display: inline-flex; align-items: center; gap: 5px; color: #718780; cursor: pointer; }
 .verify-option input { accent-color: var(--color-primary); }
 
@@ -398,8 +376,6 @@
   .composer-area { padding-bottom: 14px; }
   .source-panel { padding: 10px; }
   .source-panel-header { align-items: flex-start; flex-direction: column; }
-  .paper-filters { flex-wrap: wrap; }
-  .filter-hint { flex-basis: 100%; margin-left: 0; }
 }
 
 /* Research conversation workspace */
@@ -482,9 +458,6 @@
 .composer-context-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
 .composer-routing-label { display: inline-flex; align-items: center; gap: 7px; color: #68747b; font-size: 9px; white-space: nowrap; }
 .composer-routing-label .routing-dot { width: 5px; height: 5px; flex-basis: 5px; }
-.paper-filters { min-height: 27px; margin-bottom: 0; gap: 6px; color: #758087; font-size: 9px; }
-.paper-filters input { width: 67px; padding: 5px 6px; border-radius: 6px; font-size: 9px; }
-.filter-hint { display: none; }
 .verify-option { gap: 4px; font-size: 9px; }
 .composer { min-height: 58px; padding: 6px 7px 6px 14px; border-color: var(--border-color); border-radius: 13px; box-shadow: 0 6px 22px rgba(36, 48, 63, .07); }
 .composer:focus-within { border-color: #a7aad9; box-shadow: 0 7px 24px rgba(95, 101, 179, .1); }
@@ -510,7 +483,6 @@
   .message-list { padding-inline: 0; }
   .message-content { width: min(100%, 790px); }
   .composer-context-row { align-items: flex-start; flex-direction: column; gap: 4px; }
-  .paper-filters { width: 100%; flex-wrap: wrap; }
   .verify-option { margin-left: auto; }
 }
 
@@ -535,7 +507,6 @@
   .source-summary-title { font-size: 10px; }
   .source-chunk-count { font-size: 8px; }
   .composer-context-row { gap: 5px; }
-  .paper-filters { gap: 5px; font-size: 8px; }
   .verify-option { flex-basis: 100%; margin-left: 0; }
   .composer-area { padding-bottom: 10px; }
   .composer-hint { text-align: left; }
@@ -783,22 +754,6 @@ button,input,textarea { font-family:var(--font-family-base); }
 .composer textarea { min-height: 40px; padding-block: 10px; line-height: 1.5; }
 .send-button { width: 40px; height: 40px; flex-basis: 40px; border-radius: var(--radius-md); }
 .composer-hint { font-size: var(--font-size-caption); }
-.paper-filters { color: var(--content-secondary); font-family: var(--font-family-base); font-size: var(--font-size-caption); }
-.paper-filters > span:first-child { color: var(--content-primary); font-size: var(--font-size-caption); font-weight: 600; }
-.paper-filters input {
-  width: 50px;
-  min-height: 23px;
-  padding: 2px 4px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  color: var(--content-primary);
-  background: var(--surface);
-  font-family: var(--font-family-base);
-  font-size: var(--font-size-caption);
-  line-height: 1.4;
-}
-.paper-filters { gap: 4px; }
-
 .message-charts { display: grid; width: min(100%, 790px); gap: 10px; margin-top: 10px; }
 .dataset-chart-card { min-width: 0; padding: 13px 14px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
 .dataset-chart-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -841,8 +796,6 @@ button,input,textarea { font-family:var(--font-family-base); }
   .dataset-chart-axis-label { font-size: 10px; }
   .dataset-chart-unit-label { font-size: 9px; }
 }
-.paper-filters input::placeholder { color: var(--content-muted); }
-.paper-filters input:focus-visible { border-color: #a4a8d2; outline: 3px solid rgba(79, 70, 229, .1); outline-offset: 1px; }
 .verify-option { color: var(--content-secondary); font-family: var(--font-family-base); font-size: var(--font-size-caption); }
 /* Semantic token bindings for component states and controls */
 button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible { outline-color:var(--focus-ring); }

@@ -6,11 +6,11 @@ This guide describes the current application workflows and the purpose of the ma
 
 Nerivane is a React + Vite frontend backed by a FastAPI service. The service can answer questions using:
 
-- Research papers discovered from OpenAlex, processed into text chunks, and embedded into ChromaDB.
+- Research papers discovered from OpenAlex, processed into text chunks, and stored in Qdrant Cloud.
 - The configured master ocean dataset at `data/legacy_dataset/processed/ocean_q1_2020.zarr`.
 - A general-answer route that does not retrieve either source.
 
-Paper chunks, embeddings, and the metadata used by retrieval and citations live in ChromaDB. The Paper Library navigation is present in the shell but currently opens a placeholder page; there is no paper catalogue API.
+Paper chunks, dense and sparse vectors, and retrieval metadata live in Qdrant Cloud. The Paper Library navigation is present in the shell but currently opens a placeholder page; there is no paper catalogue API. The old local Chroma database is only a one-time migration source.
 
 ```text
 Browser (React/Vite)
@@ -22,7 +22,7 @@ Browser (React/Vite)
                                                   └── /api/chat (authenticated) -> router -> source tools -> final answer
 ```
 
-The frontend currently keeps conversation history in React memory for the active browser session. It is not a server-side or durable chat history. The Dashboard at `/dashboard` is the default and guests can open every tab. Focusing a chat input, using a chat suggestion, or reopening a recent conversation opens a sign-in dialog over the current page. Click outside or choose “Continue as guest” to dismiss it. Signed-in users can use the chat. The Research Assistant lives at `/research-assistant`, while `/` resolves to the Dashboard.
+The frontend currently keeps conversation history in React memory for the active browser session. It is not a server-side or durable chat history. The Dashboard at `/dashboard` is the default and guests can open every tab and view recent conversations in the current browser session. Focusing a chat input or using a chat suggestion opens a sign-in dialog over the current page. Click outside or choose “Continue as guest” to dismiss it. Signed-in users can send chat messages. The Research Assistant lives at `/research-assistant`, while `/` resolves to the Dashboard.
 
 ## 2. Install and run the app
 
@@ -62,7 +62,7 @@ Start FastAPI in this terminal:
 uv run python run_api.py
 ```
 
-The service listens on `http://127.0.0.1:8000`. The API documentation is at `http://127.0.0.1:8000/docs`; health is at `http://127.0.0.1:8000/api/health`. On startup, FastAPI loads and warms `sentence-transformers/all-MiniLM-L6-v2`. The first model load may need network access if the model is not cached locally.
+The service listens on `http://127.0.0.1:8000`. The API documentation is at `http://127.0.0.1:8000/docs`; health is at `http://127.0.0.1:8000/api/health`. Paper retrieval uses hosted Qdrant inference, so the API does not load local embedding or reranking models.
 
 ### Frontend setup
 
@@ -96,22 +96,22 @@ Change `QUERY` and `LIMIT` in that file before a run when needed. `MAILTO` is re
 The ingestion sequence is:
 
 1. `search_papers()` searches OpenAlex using the existing open-access/full-text filter and normalizes each work's metadata and candidate PDF URLs.
-2. `run_pipeline()` checks `processed_papers.json` and ChromaDB by the OpenAlex work ID to skip work that is already indexed.
-3. The existing PDF downloader reuses a local PDF or tries OpenAlex-provided links. PyMuPDF extracts page text; the chunker splits it with overlap while retaining page numbers.
-4. The embedding model creates vectors and the pipeline upserts text, embeddings, and scalar metadata into the ChromaDB `research_papers` collection. The OpenAlex work ID is used as the stable chunk `paper_id`.
-5. After Chroma verification, the pipeline records success in `processed_papers.json`. Missing PDFs and processing errors are recorded there with a failed status and error detail.
+2. `run_pipeline()` checks Qdrant Cloud by the OpenAlex work ID to skip papers that are already indexed.
+3. The downloader fetches an OpenAlex-provided PDF into memory only. PyMuPDF extracts page text; the chunker splits it with overlap while retaining page numbers.
+4. The pipeline upserts text and bibliographic/page metadata into Qdrant Cloud. Qdrant hosted inference generates dense MiniLM and BM25 sparse vectors. The OpenAlex work ID is used as the stable chunk `paper_id`.
+5. The pipeline verifies the Qdrant upsert. It does not save downloaded PDFs or a local status file; failed papers are reported in the terminal and can be retried later.
 
-A failed paper can be retried on a later ingestion run. Chroma stores paper chunk text, embeddings, and chunk-level metadata for retrieval and citation creation.
+A failed paper can be retried on a later ingestion run. Qdrant Cloud stores paper chunk text, vectors, and chunk-level metadata for retrieval and citation creation.
 
 ### 3.2 Research Assistant chat
 
-The frontend sends `POST /api/chat` with a JSON body containing `query`, optional paper/year settings, and `verify_citations`.
+The frontend sends `POST /api/chat` with a JSON body containing `query`, optional `paper_limit`, and `verify_citations`.
 
 For normal Research Assistant messages:
 
 1. `route_query()` asks the Groq model to choose exactly one route: `data`, `paper`, `both`, or `none`.
 2. The coordinator `answer_query()` calls only the selected source path(s).
-3. Paper questions run dense embedding search and BM25 keyword search over ChromaDB, then merge results with reciprocal-rank fusion.
+3. Paper questions run dense embedding search and BM25 keyword search over Qdrant Cloud, then merge results with reciprocal-rank fusion.
 4. Dataset questions call the data agent, which returns raw tool outputs. The data tools read only the master Zarr dataset and skip NaN values in calculations.
 5. `synthesize_answer()` receives the route, paper chunks, raw data output, and source errors, then creates the user-facing answer. Paper citation markers are checked against the retrieved sources and their available pages.
 6. The API returns the route, answer, paper sources/chunks, dataset output, warnings, and processing details in the existing response structure.
@@ -122,7 +122,7 @@ The optional **Check claim support** control runs the citation support review wh
 
 ### 3.3 Paper Library navigation
 
-The `/papers` frontend route currently renders the shared placeholder. It does not call a paper list/detail endpoint. Paper evidence is still available in Research Assistant responses and the Evidence Inspector through ChromaDB retrieval results.
+The `/papers` frontend route currently renders the shared placeholder. It does not call a paper list/detail endpoint. Paper evidence is still available in Research Assistant responses and the Evidence Inspector through Qdrant retrieval results.
 
 ### 3.4 Dataset agent
 
@@ -161,12 +161,12 @@ uv run jupyter lab ..\notebooks
 
 | Data | Default location | Role |
 |---|---|---|
-| Chroma collection | `backend/data/chroma_db/` | Paper chunk text, embeddings, and retrieval/citation metadata. |
-| Downloaded PDFs | `backend/data/raw_pdfs/` | Local PDF cache used by ingestion. |
-| Ingestion state | `backend/data/processed_papers.json` | Per-work status used by the ingestion pipeline. |
+| Qdrant collection | Qdrant Cloud, collection `research_papers` | Paper chunk text, dense and sparse vectors, and retrieval/citation metadata. |
+| Existing Chroma collection | `backend/data/chroma_db/` | Legacy migration source; not used by the API or new ingestion pipeline. |
+| Downloaded PDFs | Memory during ingestion | PDFs are not persisted locally. |
 | Master ocean dataset | `data/legacy_dataset/processed/ocean_q1_2020.zarr` | Sole dataset opened by the ocean tools. |
 
-ChromaDB, downloaded PDFs, the ingestion status file, and datasets are local/persistent deployment data. Keep the configured directories on persistent storage if they need to survive deployments. `CHROMA_DIR` and `RAW_PDF_DIR` are configured in `backend/src/config.py`.
+The Qdrant collection is remote. The API container mounts only the master Zarr dataset read-only; local PDFs and the old Chroma database are excluded from the image. Keep the old Chroma directory until migration is complete.
 
 ## 5. File and function reference
 
@@ -178,9 +178,8 @@ ChromaDB, downloaded PDFs, the ingestion status file, and datasets are local/per
 | `.gitignore` | Excludes secrets, environments, generated artifacts, PDFs, Chroma files, and datasets. |
 | `backend/.env.example` | Safe list of environment variable names and local defaults. Do not put real credentials here. |
 | `backend/pyproject.toml` / `backend/uv.lock` | Python dependencies and exact resolved versions for `uv sync`. |
-| `backend/data/processed_papers.json` | Ingestion status map used to skip completed work and record failures. |
-| `backend/data/chroma_db/` | Persistent Chroma vector collection with embeddings, chunks, and chunk metadata. |
-| `backend/data/raw_pdfs/` | Cached source PDFs. |
+| `backend/migrate_chroma_to_qdrant.py` | One-time migration of existing local Chroma chunks into Qdrant Cloud. |
+| `backend/data/chroma_db/` | Legacy migration source; retain until the migration has completed. |
 | `data/legacy_dataset/processed/ocean_q1_2020.zarr/` | Master ocean dataset. |
 | `notebooks/01_inspect_processed_zarr.ipynb`, `notebooks/02_inspect_raw_netcdf.ipynb` | Jupyter notebooks for inspecting processed Zarr and raw NetCDF datasets. |
 
@@ -192,7 +191,7 @@ ChromaDB, downloaded PDFs, the ingestion status file, and datasets are local/per
 | `backend/run_ingestion.py` | Defines `QUERY`, `LIMIT`, and `MAILTO`; `main()` starts `run_pipeline()`. |
 | `backend/run_data_agent.py` | `main()` provides an interactive raw data-agent loop. |
 | `backend/run_query_agent.py` | `main()` provides an interactive routed research-agent loop. |
-| `backend/src/config.py` | Defines backend/data/PDF/Chroma/status paths and the Hugging Face embedding model. |
+| `backend/src/config.py` | Defines dataset paths, Qdrant connection/model settings, and Supabase configuration. |
 
 ### Backend API
 
@@ -200,7 +199,7 @@ ChromaDB, downloaded PDFs, the ingestion status file, and datasets are local/per
 |---|---|
 | `backend/src/api/auth.py:AuthenticatedUser` | Holds the verified Supabase user ID, email, and trusted application role. |
 | `backend/src/api/auth.py:get_authenticated_user()` | Requires a bearer token, validates it with Supabase Auth `/auth/v1/user`, and defaults a missing role to `member`. |
-| `backend/src/api/main.py:lifespan()` | Loads and warms the Hugging Face embedding model at API startup. |
+| `backend/src/api/main.py` | Defines API routes; no local ML model is loaded at startup. |
 | `ChatRequest`, `ChatResponse` | Validate the `/api/chat` request and preserve the chat response contract. |
 | `health()` | Implements `GET /api/health`. |
 | `auth_me()` | Implements authenticated `GET /api/auth/me`, returning the verified identity and role. |
@@ -228,23 +227,22 @@ ChromaDB, downloaded PDFs, the ingestion status file, and datasets are local/per
 | File/function | Responsibility |
 |---|---|
 | `ingestion/discovery.py:search_papers()` | Searches OpenAlex, normalizes bibliographic data and candidate PDF URLs. `_abstract_from_inverted_index()` rebuilds abstracts; `_pdf_urls()` gathers unique PDF candidates. |
-| `ingestion/pipeline.py:run_pipeline()` | Runs discovery results through processed-status/Chroma skip checks, PDF extraction, chunking, embeddings, and Chroma verification. |
-| `ingestion/downloader.py:paper_pdf_path()` | Creates a stable cached PDF path from the paper ID. `download_pdf()` reuses local PDFs or tries OpenAlex URLs. |
+| `ingestion/pipeline.py:run_pipeline()` | Runs discovery results through Qdrant duplicate checks, in-memory PDF extraction, chunking, and Qdrant upserts. |
+| `ingestion/downloader.py:download_pdf()` | Fetches a PDF into memory from OpenAlex URLs; does not save it locally. |
 | `ingestion/processing.py:extract_pages()` | Extracts non-empty page text with one-based page numbers using PyMuPDF. |
 | `ingestion/chunking.py:split_pages()` | Splits each page into overlapping text chunks while preserving page numbers. |
-| `ingestion/embeddings.py:_get_embedding_model()` | Caches a Hugging Face embedding model instance. `load_embedding_model()` warms it; `create_embeddings()` embeds ingestion text. |
-| `ingestion/metadata.py:chunk_metadata()` | Attaches stable paper ID and bibliographic/page/chunk fields to each Chroma chunk. |
+| `ingestion/embeddings.py` | Legacy local embedding helper; not used by the Qdrant ingestion pipeline or API. |
+| `ingestion/metadata.py:chunk_metadata()` | Attaches stable paper ID and bibliographic/page/chunk fields to each Qdrant point. |
 | `ingestion/__init__.py` | Package marker. |
 
 ### Backend vector storage and retrieval
 
 | File/function | Responsibility |
 |---|---|
-| `database/chroma.py:get_collection()` | Opens or creates the persistent `research_papers` Chroma collection. |
-| `database/repositories.py:load_status()` / `save_status()` | Read and atomically write the `processed_papers.json` status map. |
-| `database/repositories.py:is_ingested()` / `store_chunks()` / `verify_chunks()` | Check indexed chunks, upsert chunk records, and verify ingestion output. |
+| `database/qdrant.py:qdrant_request()` | Sends authenticated REST requests to the configured Qdrant Cloud cluster. |
+| `database/qdrant.py:upsert_chunks()` / `paper_is_indexed()` | Upserts chunks with hosted dense/BM25 inference and checks whether a paper is indexed. |
 | `retrieval/hybrid.py:_tokens()` | Tokenizes text for BM25. |
-| `retrieval/hybrid.py:retrieve_paper_chunks()` | Runs dense and BM25 retrieval, merges rankings with reciprocal-rank fusion, applies year filtering, and diversifies chunks by paper. |
+| `retrieval/hybrid.py:retrieve_paper_chunks()` | Runs dense and BM25 retrieval in Qdrant, fuses rankings, and returns chunk metadata for citations. |
 | `database/__init__.py`, `retrieval/__init__.py` | Package markers/public retrieval exports. |
 
 ### Backend dataset tools
@@ -302,4 +300,4 @@ ChromaDB, downloaded PDFs, the ingestion status file, and datasets are local/per
 - Dashboard conversation counts and chat history are session-memory values, not persistent user records.
 - The Paper Library is currently a placeholder; research-paper retrieval still works in Research Assistant.
 - Projects, Shared Research, Notes, Settings, Visualizations, and Datasets navigation currently leads to placeholder content where no backend workflow is connected.
-- Raw PDFs, Chroma storage, and datasets are local/persistent deployment data and should be backed up or mounted deliberately.
+- Existing Chroma storage is only needed until migration is complete. New PDF downloads are held in memory and discarded after extraction; Qdrant stores the paper index, and the master Zarr dataset remains local.

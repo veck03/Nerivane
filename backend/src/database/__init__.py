@@ -1,1 +1,1 @@
-"""Persistent local vector database helpers."""
+"""Remote vector database helpers."""

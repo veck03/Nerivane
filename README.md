@@ -1,6 +1,6 @@
 # Nerivane — Ocean Research Assistant
 
-A local research assistant for querying the ocean Q1 2020 master dataset and an indexed collection of research papers. A Groq-backed router selects `data`, `paper`, `both`, or `none`. Paper retrieval combines local Hugging Face embeddings and BM25 keyword search; data questions use tools over the master Zarr dataset.
+A research assistant for querying the ocean Q1 2020 master dataset and an indexed collection of research papers. A Groq-backed router selects `data`, `paper`, `both`, or `none`. Paper retrieval uses hosted dense and BM25 search in Qdrant Cloud; data questions use tools over the master Zarr dataset.
 
 For the full workflow walkthrough and file/function reference, see [the project guide](docs/PROJECT_GUIDE.md).
 
@@ -10,7 +10,7 @@ For the full workflow walkthrough and file/function reference, see [the project 
 2. The router makes one Groq call and selects a route.
 3. The selected source agents run:
    - `data` or `both`: the ocean data agent chooses and calls Python data tools.
-   - `paper` or `both`: the query is embedded locally and hybrid retrieval returns paper chunks. Optional publication-year filters apply here.
+   - `paper` or `both`: Qdrant Cloud embeds the query and returns hybrid dense and keyword results.
    - `none`: no data or paper retrieval runs.
 4. The final answer agent makes one Groq call with the route and gathered context.
 5. The backend validates paper source labels and page numbers, builds references, and returns the answer and sources.
@@ -22,7 +22,7 @@ Dataset trend queries can return chart-ready monthly means for Q1 or daily value
 
 ## LLM call counts
 
-These are logical Groq model invocations per question, not counting transient HTTP retries. Local Hugging Face embeddings, Chroma/BM25 retrieval, Python data tools, citation validation, and reference formatting do not call an LLM.
+These are logical Groq model invocations per question, not counting transient HTTP retries. Qdrant Cloud inference, Python data tools, citation validation, and reference formatting do not call the Groq chat model.
 
 | Route | Calls without optional claim check | Notes |
 |---|---:|---|
@@ -33,7 +33,7 @@ These are logical Groq model invocations per question, not counting transient HT
 
 The data agent can select several Python tools during one model turn; those tool executions are not additional LLM calls. It allows up to three tool-producing rounds. It may make a fourth model call to decide it is finished or hit the round limit, so the maximum is four data-agent calls. The optional support check only runs on `paper` and `both` routes. It adds one call when paper sources or a data-agent result are present; it is skipped when there are no paper sources and `raw_data_output` is `None`.
 
-Dashboard source selection explicitly chooses Papers, Dataset, or Both, so that path skips the router call. Papers then uses one final-answer call; Dataset uses one to four data-agent calls plus one final call; Both adds paper retrieval locally and follows the Dataset call count. Normal Research Assistant chat uses automatic routing.
+Dashboard source selection explicitly chooses Papers, Dataset, or Both, so that path skips the router call. Papers then uses one final-answer call; Dataset uses one to four data-agent calls plus one final call; Both adds Qdrant-backed paper retrieval and follows the Dataset call count. Normal Research Assistant chat uses automatic routing.
 
 ## Project layout
 
@@ -51,7 +51,7 @@ The ocean data tools read only:
 data/legacy_dataset/processed/ocean_q1_2020.zarr
 ```
 
-Raw NetCDF files for inspection can be placed under `data/legacy_dataset/raw/`. The dataset, downloaded PDFs, Chroma database, and ingestion state are local generated/user data and are not included in Git.
+Raw NetCDF files for inspection can be placed under `data/legacy_dataset/raw/`. The master dataset remains local and is mounted read-only into Docker. The existing local Chroma index is retained as a migration source; paper chunks are migrated to Qdrant Cloud.
 
 ## Requirements
 
@@ -90,21 +90,31 @@ uv sync
 ### Run the backend in Docker
 
 Docker Compose builds and runs only the FastAPI backend. The React frontend can run
-elsewhere; set `CORS_ORIGINS` to its full origin (scheme, host, and port), for
-example `https://research.example.com`. Local Vite origins are allowed by default.
+elsewhere; set `CORS_ORIGINS` in `backend/.env` to its full origin (scheme, host,
+and port), for example `https://research.example.com`. Local Vite origins are
+allowed by default.
 
-Configure `backend/.env` as described above, then from the repository root run:
+Create a Qdrant Cloud collection with dense field `dense` (384 dimensions, Cosine)
+and sparse field `sparse` with IDF enabled. Add the Qdrant cluster URL and database
+API key to `backend/.env` as `QDRANT_URL` and `QDRANT_API_KEY`; set
+`QDRANT_COLLECTION=research_papers`. Migrate the existing Chroma index once from
+the `backend` directory:
+
+```powershell
+uv run python migrate_chroma_to_qdrant.py
+```
+
+Then build and start the backend from the repository root:
 
 ```powershell
 docker compose up --build -d
 ```
 
 The API is available on port 8000 (`http://localhost:8000/docs`). Set `API_PORT`
-to change the host port. Compose persists the paper index and downloaded files in
-`backend-data`, and caches Hugging Face models in `huggingface-cache`; the local
-`data/` directory is mounted read-only so the master Zarr dataset is available to
-data queries. The first startup downloads the embedding model and may take a few
-minutes. To stop the service, run `docker compose down` from the repository root.
+to change the host port. Qdrant stores the paper index remotely; Docker mounts only
+the required Zarr dataset read-only. The image does not include the local Chroma
+database, downloaded PDFs, or model caches. To stop the service, run
+`docker compose down` from the repository root.
 
 Start the backend in one terminal:
 
@@ -115,7 +125,7 @@ uv run python run_api.py
 
 FastAPI listens at `http://127.0.0.1:8000`. The API docs are at `http://127.0.0.1:8000/docs`; health check is `http://127.0.0.1:8000/api/health`.
 
-At startup, FastAPI loads and warms `sentence-transformers/all-MiniLM-L6-v2` before accepting requests. The first startup downloads the model if it is not in the Hugging Face cache, so it may take longer and needs network access. After startup, paper-query embeddings reuse the in-memory model.
+Paper retrieval requires `QDRANT_URL` and `QDRANT_API_KEY`; the backend sends query text to Qdrant Cloud for hosted dense and BM25 inference.
 
 Start the frontend in a second terminal:
 
@@ -125,7 +135,7 @@ npm ci
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal, usually `http://localhost:5173`. The Dashboard is the default page and is available without signing in. Guests can open every tab, but chat interactions and recent conversation reopening open a sign-in dialog over the current page. Click outside the dialog or choose “Continue as guest” to dismiss it. Signed-in users can use all chat features. The Research Assistant route is `/research-assistant`; `/` opens the Dashboard. Vite proxies `/api` requests to FastAPI at `127.0.0.1:8000`. Run `npm ci` when setting up or refreshing dependencies; start the frontend with `npm run dev`.
+Open the Vite URL printed in the terminal, usually `http://localhost:5173`. The Dashboard is the default page and is available without signing in. Guests can open every tab and view recent conversations from the current browser session. Starting or sending a chat query opens a sign-in dialog over the current page. Click outside the dialog or choose “Continue as guest” to dismiss it. Signed-in users can use all chat features. The Research Assistant route is `/research-assistant`; `/` opens the Dashboard. Vite proxies `/api` requests to FastAPI at `127.0.0.1:8000`. Run `npm ci` when setting up or refreshing dependencies; start the frontend with `npm run dev`.
 
 ## Chat API
 
@@ -135,13 +145,11 @@ Open the Vite URL printed in the terminal, usually `http://localhost:5173`. The 
 {
   "query": "What do the papers say about ocean temperature profiles?",
   "paper_limit": 5,
-  "publication_year_from": 2018,
-  "publication_year_to": 2024,
   "verify_citations": false
 }
 ```
 
-The year fields are optional and filter paper retrieval. `verify_citations` is optional and defaults to `false`; setting it to `true` may add one Groq call when there is evidence to check. The response includes the selected route, answer, retrieved paper chunks and grouped references, source errors, citation warnings, and optional claim-check findings.
+`verify_citations` is optional and defaults to `false`; setting it to `true` may add one Groq call when there is evidence to check. The response includes the selected route, answer, retrieved paper chunks and grouped references, source errors, citation warnings, and optional claim-check findings.
 
 ## Ingest papers
 
@@ -151,7 +159,7 @@ From `backend`, edit `QUERY` and `LIMIT` in `run_ingestion.py` if needed, then r
 uv run python run_ingestion.py
 ```
 
-OpenAlex search filters for works marked open access with full text available. The downloader tries OpenAlex-provided PDF URLs; some papers may still have no accessible direct PDF. PDFs are saved in `backend/data/raw_pdfs/`. Extracted chunks and embeddings are stored in the local Chroma database at `backend/data/chroma_db/`, with progress recorded in `backend/data/processed_papers.json`. The Paper Library navigation currently opens a placeholder page; indexed papers remain available to the Research Assistant through retrieval.
+OpenAlex search filters for works marked open access with full text available. The downloader tries OpenAlex-provided PDF URLs; some papers may still have no accessible direct PDF. PDFs are fetched into memory, parsed, and discarded without saving local copies. Text chunks and vectors are written to Qdrant Cloud. The Paper Library navigation currently opens a placeholder page; indexed papers remain available to the Research Assistant through retrieval.
 
 ## Other commands
 
@@ -182,7 +190,7 @@ Run LLM-as-a-judge hybrid retrieval evaluation:
 uv run python run_retrieval_judge_evaluation.py
 ```
 
-It judges each retrieved chunk's content for eligible answerable PAPER/BOTH questions, batches chunks per question, and caches valid judgments in `backend/evaluation_results/retrieval_judgments_cache.json`. The report is written to `backend/evaluation_results/retrieval_judge_report.md`. K defaults to 5. Use `--rerank` or `--no-rerank` to override `RERANKER_ENABLED` for a run, and `--judge-model MODEL` to override `GROQ_CHAT_MODEL`. No expected relevance labels or document ID mapping are needed.
+It judges each retrieved chunk's content for eligible answerable PAPER/BOTH questions using the configured Qdrant Cloud collection, batches chunks per question, and caches valid judgments in `backend/evaluation_results/retrieval_judgments_cache.json`. The report is written to `backend/evaluation_results/retrieval_judge_report.md`. K defaults to 5. Use `--judge-model MODEL` to override `GROQ_CHAT_MODEL`. No expected relevance labels or document ID mapping are needed.
 
 Open the dataset inspection notebooks using the backend environment:
 
@@ -192,10 +200,8 @@ uv run jupyter lab ..\notebooks
 
 ## Retrieval and citation notes
 
-- Dense paper retrieval uses the same local MiniLM model used during ingestion; BM25 keyword ranks are fused with dense results.
-- Hybrid retrieval reranks up to 20 diversified candidates with a local Sentence Transformers cross-encoder before returning the requested top chunks. The model loads on the first paper query and is cached for later queries. Its scores are ranking scores, not probabilities.
-- Configure reranking in `backend/.env`: `RERANKER_ENABLED` defaults to `true`, `RERANKER_MODEL` defaults to `cross-encoder/ms-marco-MiniLM-L6-v2`, and `RERANKER_CANDIDATE_LIMIT` defaults to `20`. Set reranking to `false` to use hybrid ranking alone. The first use downloads the model from Hugging Face if it is not cached, so it needs network access.
-- Retrieval prefers up to two chunks per paper, then fills remaining result slots when fewer papers are available.
+- Dense MiniLM and sparse BM25 retrieval run through Qdrant Cloud's hosted inference; no local embedding or reranking model is loaded by the API.
+- Hybrid results are fused with reciprocal rank fusion in Qdrant. Paper metadata remains in the payload for citations and source display.
 - Citation labels and page numbers are checked against the retrieved chunks. This catches unknown labels and pages but does not prove that an excerpt supports a claim.
 - The optional claim-support check asks the Groq model to classify claims as supported, unsupported, or unclear. Treat this as a review aid.
 - Newly ingested chunks store structured author names, venue, and landing-page URL. Existing chunks without those fields fall back to their previously stored metadata, DOI, or OpenAlex work URL.

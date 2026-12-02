@@ -1,10 +1,15 @@
-"""Prepare scalar ChromaDB metadata for each text chunk."""
+"""Prepare scalar metadata for each text chunk."""
 
 import json
 
-def chunk_metadata(paper: dict, page_number: int, chunk_index: int, pdf_path: str) -> dict:
+def chunk_metadata(
+    paper: dict,
+    page_number: int,
+    chunk_index: int,
+    pdf_path: str | None = None,
+) -> dict:
     """Combine paper metadata with page and chunk details using scalar values."""
-    return {
+    metadata = {
         "paper_id": paper["paper_id"],
         "title": paper["title"],
         "authors": ", ".join(paper.get("authors", [])),
@@ -15,5 +20,7 @@ def chunk_metadata(paper: dict, page_number: int, chunk_index: int, pdf_path: st
         "paper_url": paper.get("paper_url") or paper["paper_id"],
         "page_number": page_number,
         "chunk_index": chunk_index,
-        "pdf_path": pdf_path,
     }
+    if pdf_path:
+        metadata["pdf_path"] = pdf_path
+    return metadata

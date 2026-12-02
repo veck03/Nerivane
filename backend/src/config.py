@@ -12,6 +12,11 @@ RAW_PDF_DIR = DATA_DIR / "raw_pdfs"
 CHROMA_DIR = DATA_DIR / "chroma_db"
 PROCESSED_PAPERS_PATH = DATA_DIR / "processed_papers.json"
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+QDRANT_EMBEDDING_MODEL = "sentence-transformers/all-minilm-l6-v2"
+SPARSE_MODEL = "qdrant/bm25"
+QDRANT_URL = os.getenv("QDRANT_URL", "").rstrip("/")
+QDRANT_API_KEY = os.getenv("QDRANT_API_KEY", "")
+QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "research_papers")
 RERANKER_MODEL = os.getenv(
     "RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L6-v2"
 )

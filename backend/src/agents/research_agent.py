@@ -24,8 +24,6 @@ def _extract_source_mode(query: str) -> tuple[str | None, str]:
 def answer_query(
     query: str,
     paper_limit: int = 5,
-    publication_year_from: int | None = None,
-    publication_year_to: int | None = None,
     verify_citations: bool = False,
 ) -> dict:
     """Route a query, run only its selected source agents, and synthesize."""
@@ -46,12 +44,9 @@ def answer_query(
 
     if route in {"paper", "both"}:
         try:
-            # This call lazily loads the local Hugging Face embedding model.
             paper_chunks = retrieve_paper_chunks(
                 query,
                 limit=paper_limit,
-                publication_year_from=publication_year_from,
-                publication_year_to=publication_year_to,
             )
         except Exception as error:
             source_errors["paper"] = str(error)

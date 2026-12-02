@@ -8,3 +8,15 @@ __pycache__
 data
 evaluation_results
 .git
+*.pdf
+pyproject.toml
+uv.lock
+run_*.py
+!run_api.py
+rebuild_chroma.py
+migrate_chroma_to_qdrant.py
+src/evaluation/
+src/ingestion/
+src/database/chroma.py
+src/database/repositories.py
+src/retrieval/reranker.py

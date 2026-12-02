@@ -2,20 +2,21 @@ FROM python:3.14-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy \
-    HF_HOME=/models/huggingface
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir uv
-COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --no-install-project
+COPY requirements-api.txt ./requirements-api.txt
+RUN pip install --no-cache-dir -r requirements-api.txt
 
-COPY run_api.py ./
-COPY src ./src
+COPY run_api.py ./run_api.py
+COPY src/config.py ./src/config.py
+COPY src/agents ./src/agents
+COPY src/api ./src/api
+COPY src/database/__init__.py src/database/qdrant.py ./src/database/
+COPY src/retrieval/__init__.py src/retrieval/hybrid.py ./src/retrieval/
+COPY src/tools ./src/tools
 
-ENV PATH="/app/.venv/bin:$PATH"
-EXPOSE 8000
+EXPOSE 3000
 
 CMD ["python", "run_api.py"]

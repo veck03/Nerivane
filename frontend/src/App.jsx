@@ -24,6 +24,21 @@ const routeLabels = {
   none: 'General answer',
 }
 
+const GUEST_RATE_LIMIT = { count: 5, windowMs: 5 * 60 * 1000 }
+const USER_RATE_LIMIT = { count: 15, windowMs: 5 * 1000 }
+const GUEST_RATE_KEY = 'nerivane-guest-chat-requests'
+
+function readChatRateState(isSignedIn) {
+  const limit = isSignedIn ? USER_RATE_LIMIT : GUEST_RATE_LIMIT
+  let timestamps = []
+  try {
+    timestamps = JSON.parse(window.localStorage.getItem(GUEST_RATE_KEY) || '[]')
+  } catch { /* Ignore corrupt local rate-limit state. */ }
+  const now = Date.now()
+  timestamps = timestamps.filter((timestamp) => Number.isFinite(timestamp) && now - timestamp < limit.windowMs)
+  return { limit, timestamps, remaining: Math.max(0, limit.count - timestamps.length), resetAt: timestamps.length >= limit.count ? timestamps[0] + limit.windowMs : null }
+}
+
 function normalizePath(path) {
   return path === '/' || path === '/login' ? '/dashboard' : path
 }
@@ -48,14 +63,13 @@ function WorkspaceApp() {
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [yearFrom, setYearFrom] = useState('')
-  const [yearTo, setYearTo] = useState('')
   const [verifyCitations, setVerifyCitations] = useState(false)
   const [copiedMessage, setCopiedMessage] = useState(null)
   const [initialPath] = useState(() => normalizePath(window.location.pathname || '/'))
   const [currentPath, setCurrentPath] = useState(initialPath)
   const [theme, setTheme] = useState(() => window.localStorage.getItem('nerivane-theme') === 'dark' ? 'dark' : 'light')
   const [loginOpen, setLoginOpen] = useState(() => window.location.pathname === '/login')
+  const [guestRate, setGuestRate] = useState(() => readChatRateState(false))
   const visiblePath = currentPath
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
@@ -126,10 +140,6 @@ function WorkspaceApp() {
   }
 
   function selectConversation(conversationId) {
-    if (!session) {
-      requestLogin()
-      return
-    }
     const current = messages.length ? {
       id: activeConversationId,
       title: messages.find((message) => message.role === 'user')?.text.slice(0, 56) || 'Research conversation',
@@ -176,17 +186,21 @@ function WorkspaceApp() {
   }, [query])
 
   async function sendMessage(value = query, sourceMode = null) {
-    if (!session) {
-      requestLogin()
-      return
-    }
     const text = value.trim()
     if (!text || loading) return
-    if (yearFrom && yearTo && Number(yearFrom) > Number(yearTo)) {
-      setError('The starting publication year must be earlier than the ending year.')
+    const rate = readChatRateState(Boolean(session))
+    if (rate.remaining <= 0) {
+      setGuestRate(rate)
+      setError(session
+        ? 'You have reached the chat limit of 15 questions per 5 seconds. Please wait a moment and try again.'
+        : 'You have reached the guest limit of 5 questions per 5 minutes. Sign in for a higher chat limit, or wait for the limit to reset.')
       return
     }
-
+    if (!session) {
+      rate.timestamps.push(Date.now())
+      window.localStorage.setItem(GUEST_RATE_KEY, JSON.stringify(rate.timestamps))
+      setGuestRate(readChatRateState(false))
+    }
     setMessages((current) => [...current, { role: 'user', text, createdAt: new Date().toISOString() }])
     setQuery('')
     setError('')
@@ -203,12 +217,10 @@ function WorkspaceApp() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + session.access_token,
+          ...(session?.access_token ? { Authorization: 'Bearer ' + session.access_token } : {}),
         },
         body: JSON.stringify({
           query: requestQuery,
-          ...(yearFrom ? { publication_year_from: Number(yearFrom) } : {}),
-          ...(yearTo ? { publication_year_to: Number(yearTo) } : {}),
           verify_citations: verifyCitations,
         }),
       })
@@ -258,10 +270,6 @@ function WorkspaceApp() {
 
   function startResearchFromDashboard(text, sourceMode) {
     if (loading) return
-    if (!session) {
-      requestLogin()
-      return
-    }
     startNewChat()
     sendMessage(text, sourceMode)
   }
@@ -356,7 +364,7 @@ function WorkspaceApp() {
       onSignOut={signOut}
       onSignIn={requestLogin}
     >
-      {visiblePath === '/dashboard' ? <DashboardPage conversations={recentConversations} onStartResearch={startResearchFromDashboard} onOpenConversation={selectConversation} loading={loading} isAuthenticated={Boolean(session)} onRequestLogin={requestLogin} />
+      {visiblePath === '/dashboard' ? <DashboardPage conversations={recentConversations} onStartResearch={startResearchFromDashboard} onOpenConversation={selectConversation} loading={loading} />
         : visiblePath === '/about' ? <AboutDeveloper />
         : visiblePath === '/research-assistant' ? <div className="research-assistant-page">
       <header className="conversation-header">
@@ -460,23 +468,10 @@ function WorkspaceApp() {
         {error && <p className="connection-error" role="status">{error}</p>}
         <div className="composer-context-row">
           <span className="composer-routing-label"><span className="routing-dot" /> Sources selected automatically per question</span>
-          <div className="paper-filters" aria-label="Paper publication year filter">
-          <span>Paper years</span>
-          <label>
-            <span className="sr-only">From publication year</span>
-            <input type="number" min="1800" max="2100" placeholder="From" value={yearFrom} onChange={(event) => setYearFrom(event.target.value)} disabled={loading} />
-          </label>
-          <span className="filter-separator">to</span>
-          <label>
-            <span className="sr-only">To publication year</span>
-            <input type="number" min="1800" max="2100" placeholder="To" value={yearTo} onChange={(event) => setYearTo(event.target.value)} disabled={loading} />
-          </label>
-          <span className="filter-hint">Applies to paper searches</span>
           <label className="verify-option">
             <input type="checkbox" checked={verifyCitations} onChange={(event) => setVerifyCitations(event.target.checked)} disabled={loading} />
             <span>Check claim support (extra model call)</span>
           </label>
-          </div>
         </div>
         <form className="composer" onSubmit={handleSubmit}>
           <label className="sr-only" htmlFor="chat-input">Your question</label>
@@ -493,8 +488,6 @@ function WorkspaceApp() {
               }
             }}
             placeholder="Ask a research question…"
-            onFocus={() => { if (!session) { requestLogin(); queryInputRef.current?.blur() } }}
-            onClick={() => { if (!session) requestLogin() }}
             disabled={loading}
           />
           <button className="send-button" type="submit" disabled={loading || !query.trim()} aria-label="Send message">

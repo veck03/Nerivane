@@ -1,20 +1,21 @@
 """FastAPI routes for chatting with the Ocean Research agent."""
 
-from contextlib import asynccontextmanager
 import logging
 import os
-from typing import Any, AsyncIterator, Literal
+import threading
+import time
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
 from agents import answer_query
-from api.auth import AuthenticatedUser, get_authenticated_user
-from config import EMBEDDING_MODEL
-from ingestion.embeddings import load_embedding_model
+from api.auth import AuthenticatedUser, get_authenticated_user, get_optional_authenticated_user
 
 logger = logging.getLogger(__name__)
+_chat_rate_lock = threading.Lock()
+_chat_requests: dict[str, list[float]] = {}
 CORS_ORIGINS = [
     origin.strip()
     for origin in os.getenv(
@@ -24,20 +25,10 @@ CORS_ORIGINS = [
 ]
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Preload the local embedding model before serving API requests."""
-    logger.info("Loading and warming embedding model: %s", EMBEDDING_MODEL)
-    load_embedding_model(EMBEDDING_MODEL)
-    logger.info("Embedding model is ready.")
-    yield
-
-
 app = FastAPI(
     title="Ocean Research API",
     description="Ask questions across the ocean dataset and indexed research papers.",
     version="0.1.0",
-    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -52,19 +43,7 @@ app.add_middleware(
 class ChatRequest(BaseModel):
     query: str = Field(min_length=1, max_length=4000)
     paper_limit: int = Field(default=5, ge=1, le=20)
-    publication_year_from: int | None = Field(default=None, ge=1800, le=2100)
-    publication_year_to: int | None = Field(default=None, ge=1800, le=2100)
     verify_citations: bool = False
-
-    @model_validator(mode="after")
-    def validate_publication_year_range(self):
-        if (
-            self.publication_year_from is not None
-            and self.publication_year_to is not None
-            and self.publication_year_from > self.publication_year_to
-        ):
-            raise ValueError("publication_year_from cannot be later than publication_year_to")
-        return self
 
 
 class ChatResponse(BaseModel):
@@ -98,19 +77,32 @@ def auth_me(current_user: AuthenticatedUser = Depends(get_authenticated_user)) -
 @app.post("/api/chat", response_model=ChatResponse)
 def chat(
     request: ChatRequest,
-    _current_user: AuthenticatedUser = Depends(get_authenticated_user),
+    _current_user: AuthenticatedUser | None = Depends(get_optional_authenticated_user),
 ) -> ChatResponse:
     """Send a query through the router and its selected source agents."""
     query = request.query.strip()
     if not query:
         raise HTTPException(status_code=422, detail="Query cannot be blank.")
 
+    now = time.monotonic()
+    limit, window = (15, 5.0) if _current_user else (5, 300.0)
+    bucket = f"user:{_current_user.user_id}" if _current_user else "guest"
+    with _chat_rate_lock:
+        recent = [stamp for stamp in _chat_requests.get(bucket, []) if now - stamp < window]
+        if len(recent) >= limit:
+            retry_after = max(1, int(window - (now - recent[0])))
+            raise HTTPException(
+                status_code=429,
+                detail=f"Chat rate limit reached. Try again in {retry_after} seconds.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        recent.append(now)
+        _chat_requests[bucket] = recent
+
     try:
         result = answer_query(
             query,
             paper_limit=request.paper_limit,
-            publication_year_from=request.publication_year_from,
-            publication_year_to=request.publication_year_to,
             verify_citations=request.verify_citations,
         )
     except Exception as error:

@@ -71,3 +71,12 @@ def get_authenticated_user(
         email=user.get("email") if isinstance(user.get("email"), str) else None,
         app_role=app_role,
     )
+
+
+def get_optional_authenticated_user(
+    authorization: str | None = Header(default=None),
+) -> AuthenticatedUser | None:
+    """Return a verified user when a bearer token is supplied; allow guests otherwise."""
+    if not authorization:
+        return None
+    return get_authenticated_user(authorization)
