@@ -340,7 +340,6 @@ function WorkspaceApp() {
   const conversationTitle = firstQuestion
     ? `${firstQuestion.slice(0, 66)}${firstQuestion.length > 66 ? '…' : ''}`
     : 'New research conversation'
-  const latestRoute = [...messages].reverse().find((message) => message.role === 'assistant' && message.route)?.route
   const latestAssistantMessage = [...messages].reverse().find((message) => message.role === 'assistant')
   const evidenceMessage = messages.find((message) => message.messageId === evidenceMessageId) || latestAssistantMessage
 
@@ -376,13 +375,6 @@ function WorkspaceApp() {
           </div>
         </div>
         <div className="conversation-tools">
-          <div className="topbar-status"><span className="status-dot" /><span>Research assistant</span></div>
-          <div className="source-routing-indicator" title="The router chooses data, papers, both, or a general response for each question.">
-            <span className="routing-dot" />
-            <span>Auto routing</span>
-            {latestRoute && <span className="routing-divider">·</span>}
-            {latestRoute && <strong>{routeLabels[latestRoute] || latestRoute}</strong>}
-          </div>
           <button className={`conversation-action evidence-toggle${inspectorOpen ? ' is-active' : ''}`} type="button" aria-expanded={inspectorOpen} aria-controls="evidence-inspector" onClick={() => setInspectorOpen((open) => !open)}><Icon name="papers" /><span>Evidence</span></button>
           <button className="conversation-action" type="button" onClick={shareConversation} disabled={!messages.length} title="Share conversation">{shareStatus === 'Shared' ? 'Shared' : <><Icon name="shared" /><span>Share</span></>}</button>
           <button className="conversation-action conversation-copy-action" type="button" onClick={copyConversation} disabled={!messages.length} title="Copy conversation transcript">{shareStatus === 'Copied' ? 'Copied' : 'Copy transcript'}</button>
@@ -393,9 +385,7 @@ function WorkspaceApp() {
       <section className={`chat ${messages.length ? 'chat-active' : ''}`} aria-label="Chat">
         {messages.length === 0 ? (
           <div className="welcome">
-            <div className="eyebrow">Ocean data · Research papers</div>
             <h1>What would you like<br />to explore?</h1>
-            <p>Ask about the ocean dataset, indexed papers, or a question that needs both.</p>
             <div className="suggestions" aria-label="Suggested questions">
               {starterQuestions.map((question) => (
                 <button key={question} type="button" onClick={() => sendMessage(question)}>
