@@ -97,7 +97,7 @@ export default function ApplicationShell({ children, currentPath, navigate, coll
           <div className="history-heading"><span className="sidebar-section-label">History</span><span className="history-count">{conversations.length || ''}</span></div>
           <label className="conversation-search"><Icon name="search" /><span className="sr-only">Search conversations</span><input value={conversationSearch} onChange={(event) => setConversationSearch(event.target.value)} placeholder="Search conversations" />{conversationSearch && <button type="button" aria-label="Clear search" onClick={() => setConversationSearch('')}><Icon name="close" /></button>}</label>
           <div className="conversation-list">
-            {filteredConversations.map((conversation) => <button key={conversation.id} className={`conversation-link${activeConversationId === conversation.id && currentPath === '/research-assistant' ? ' is-current' : ''}`} type="button" disabled={busy} onClick={() => { onSelectConversation(conversation.id); onCloseMobile() }} title={conversation.title}><span className="conversation-indicator" /><span>{conversation.title}</span></button>)}
+            {filteredConversations.map((conversation) => <button key={conversation.id} className={`conversation-link${activeConversationId === conversation.id && currentPath === '/research-assistant' ? ' is-current' : ''}`} type="button" disabled={busy} onClick={() => { onSelectConversation(conversation.id); onCloseMobile() }} title={conversation.title}><span>{conversation.title}</span></button>)}
             {filteredConversations.length === 0 && <p className="history-empty">{conversationSearch ? 'No matching conversations' : 'Your recent chats will appear here'}</p>}
           </div>
         </section>}
@@ -117,7 +117,6 @@ export default function ApplicationShell({ children, currentPath, navigate, coll
       {currentPath !== '/research-assistant' && <header className="workspace-topbar">
         <button className="icon-button mobile-menu-button" type="button" aria-label="Open navigation" onClick={onToggleMobile}><Icon name="menu" /></button>
         <div className="topbar-heading"><span className="topbar-kicker">Nerivane workspace</span><h1>{pageTitle}</h1></div>
-        <div className="topbar-status"><span className="status-dot" /><span>Research assistant</span></div>
       </header>}
       <main className={`workspace-content${currentPath === '/research-assistant' ? ' workspace-content-chat' : ''}`}>{children}</main>
     </div>

@@ -69,25 +69,16 @@ export default function DashboardPage({ conversations, onStartResearch, onOpenCo
     setQuery('')
   }
 
-  const stats = [
-    { label: 'Indexed papers', value: '—', note: 'Corpus total is not exposed by the API', icon: 'papers', tone: 'indigo' },
-    { label: 'Available datasets', value: '1', note: 'ocean_q1_2020.zarr · configured master', icon: 'datasets', tone: 'teal' },
-    { label: 'Research conversations', value: String(conversations.length), note: 'In this browser session', icon: 'shared', tone: 'violet' },
-    { label: 'Saved references', value: '—', note: 'Saved references are not tracked', icon: 'notes', tone: 'blue' },
-  ]
-
   return <div className="dashboard-page">
     <section className="dashboard-welcome" aria-labelledby="dashboard-title">
       <div className="dashboard-welcome-copy">
-        <span className="dashboard-eyebrow"><span /> Research workspace</span>
         <h2 id="dashboard-title">Explore scientific knowledge.</h2>
-        <p>Ask questions across research literature and scientific datasets.</p>
       </div>
       <form className="dashboard-search" onSubmit={submitQuery}>
         <div className="dashboard-search-main">
           <Icon name="search" />
           <label className="sr-only" htmlFor="dashboard-query">Research question</label>
-        <textarea id="dashboard-query" value={query} onChange={(event) => setQuery(event.target.value)} rows="1" maxLength={3960} placeholder="Ask a question across papers and datasets…" disabled={loading} onKeyDown={(event) => {
+          <textarea id="dashboard-query" value={query} onChange={(event) => setQuery(event.target.value)} rows="1" maxLength={3960} placeholder="Ask a question across papers and datasets…" disabled={loading} onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault()
               event.currentTarget.form?.requestSubmit()
@@ -121,12 +112,7 @@ export default function DashboardPage({ conversations, onStartResearch, onOpenCo
       </div>
     </section>
 
-    <section className="dashboard-stats" aria-label="Workspace statistics">
-      {stats.map((stat) => <article className="dashboard-stat-card" key={stat.label}>
-        <div className={`dashboard-stat-icon tone-${stat.tone}`}><Icon name={stat.icon} /></div>
-        <div className="dashboard-stat-text"><span>{stat.label}</span><strong>{stat.value}</strong><small>{stat.note}</small></div>
-      </article>)}
-    </section>
+    <WorkspaceStats conversations={conversations} />
 
     <section className="dashboard-recent" aria-labelledby="recent-conversations-title">
       <div className="dashboard-section-heading recent-heading"><div><span className="dashboard-section-eyebrow">Your activity</span><h3 id="recent-conversations-title">Recent conversations</h3></div><span className="recent-count">{conversations.length}</span></div>
@@ -140,4 +126,19 @@ export default function DashboardPage({ conversations, onStartResearch, onOpenCo
       </div> : <div className="recent-empty"><span className="recent-empty-icon"><Icon name="assistant" /></span><div><strong>No conversations yet</strong><p>Your recent research sessions will appear here.</p></div></div>}
     </section>
   </div>
+}
+
+export function WorkspaceStats({ conversations = [] }) {
+  const stats = [
+    { label: 'Indexed papers', value: '—', note: 'Corpus total is not exposed by the API', icon: 'papers', tone: 'indigo' },
+    { label: 'Available datasets', value: '1', note: 'ocean_q1_2020.zarr · configured master', icon: 'datasets', tone: 'teal' },
+    { label: 'Research conversations', value: String(conversations.length), note: 'In this browser session', icon: 'shared', tone: 'violet' },
+    { label: 'Saved references', value: '—', note: 'Saved references are not tracked', icon: 'notes', tone: 'blue' },
+  ]
+  return <section className="dashboard-stats" aria-label="Workspace statistics">
+    {stats.map((stat) => <article className="dashboard-stat-card" key={stat.label}>
+      <div className={`dashboard-stat-icon tone-${stat.tone}`}><Icon name={stat.icon} /></div>
+      <div className="dashboard-stat-text"><span>{stat.label}</span><strong>{stat.value}</strong><small>{stat.note}</small></div>
+    </article>)}
+  </section>
 }

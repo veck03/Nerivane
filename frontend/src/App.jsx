@@ -28,6 +28,16 @@ const GUEST_RATE_LIMIT = { count: 5, windowMs: 5 * 60 * 1000 }
 const USER_RATE_LIMIT = { count: 15, windowMs: 5 * 1000 }
 const GUEST_RATE_KEY = 'nerivane-guest-chat-requests'
 
+function saveConversationInOrder(items, conversation) {
+  const index = items.findIndex((item) => item.id === conversation.id)
+  if (index < 0) return [...items, conversation]
+  return items.map((item, itemIndex) => itemIndex === index ? conversation : item)
+}
+
+function saveConversationAsMostRecent(items, conversation) {
+  return [conversation, ...items.filter((item) => item.id !== conversation.id)]
+}
+
 function readChatRateState(isSignedIn) {
   const limit = isSignedIn ? USER_RATE_LIMIT : GUEST_RATE_LIMIT
   let timestamps = []
@@ -64,6 +74,7 @@ function WorkspaceApp() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [verifyCitations, setVerifyCitations] = useState(false)
+  const [composerOptionsOpen, setComposerOptionsOpen] = useState(false)
   const [copiedMessage, setCopiedMessage] = useState(null)
   const [initialPath] = useState(() => normalizePath(window.location.pathname || '/'))
   const [currentPath, setCurrentPath] = useState(initialPath)
@@ -125,7 +136,7 @@ function WorkspaceApp() {
         messages,
         updatedAt: messages.at(-1)?.createdAt || null,
       }
-      setConversations((existing) => [current, ...existing.filter((conversation) => conversation.id !== current.id)])
+      setConversations((existing) => saveConversationInOrder(existing, current))
     }
     setMessages([])
     setQuery('')
@@ -146,10 +157,10 @@ function WorkspaceApp() {
       messages,
       updatedAt: messages.at(-1)?.createdAt || null,
     } : null
-    const candidates = current ? [current, ...conversations] : conversations
+    const candidates = current ? [current, ...conversations.filter((conversation) => conversation.id !== current.id)] : conversations
     const selected = candidates.find((conversation) => conversation.id === conversationId)
     if (!selected) return
-    if (current) setConversations((existing) => [current, ...existing.filter((conversation) => conversation.id !== current.id)])
+    if (current) setConversations((existing) => saveConversationInOrder(existing, current))
     setMessages(selected.messages)
     setActiveConversationId(selected.id)
     const latestAssistant = [...selected.messages].reverse().find((message) => message.role === 'assistant')
@@ -201,7 +212,19 @@ function WorkspaceApp() {
       window.localStorage.setItem(GUEST_RATE_KEY, JSON.stringify(rate.timestamps))
       setGuestRate(readChatRateState(false))
     }
-    setMessages((current) => [...current, { role: 'user', text, createdAt: new Date().toISOString() }])
+    const userMessage = { role: 'user', text, createdAt: new Date().toISOString() }
+    setMessages((current) => [...current, userMessage])
+    setConversations((existing) => {
+      const activeMessages = [...messages, userMessage]
+      const firstUserMessage = activeMessages.find((message) => message.role === 'user')
+      const updated = {
+        id: activeConversationId,
+        title: firstUserMessage?.text.slice(0, 56) || 'Research conversation',
+        messages: activeMessages,
+        updatedAt: userMessage.createdAt,
+      }
+      return saveConversationAsMostRecent(existing, updated)
+    })
     setQuery('')
     setError('')
     setLoading(true)
@@ -353,7 +376,7 @@ function WorkspaceApp() {
       mobileOpen={mobileSidebarOpen}
       onToggleMobile={() => setMobileSidebarOpen((open) => !open)}
       onCloseMobile={() => setMobileSidebarOpen(false)}
-      conversations={recentConversations}
+      conversations={conversations}
       activeConversationId={activeConversationId}
       onNewChat={startNewChat}
       onSelectConversation={selectConversation}
@@ -456,14 +479,18 @@ function WorkspaceApp() {
 
       <footer className="composer-area">
         {error && <p className="connection-error" role="status">{error}</p>}
-        <div className="composer-context-row">
-          <span className="composer-routing-label"><span className="routing-dot" /> Sources selected automatically per question</span>
-          <label className="verify-option">
-            <input type="checkbox" checked={verifyCitations} onChange={(event) => setVerifyCitations(event.target.checked)} disabled={loading} />
-            <span>Check claim support (extra model call)</span>
-          </label>
-        </div>
         <form className="composer" onSubmit={handleSubmit}>
+          <div className="composer-options-wrap">
+            <button className="composer-plus" type="button" aria-label="More chat options" aria-expanded={composerOptionsOpen} aria-controls="composer-options" onClick={() => setComposerOptionsOpen((open) => !open)} disabled={loading}>
+              <Icon name="plus" />
+            </button>
+            {composerOptionsOpen && <div className="composer-options" id="composer-options">
+              <label className="verify-option">
+                <input type="checkbox" checked={verifyCitations} onChange={(event) => setVerifyCitations(event.target.checked)} disabled={loading} />
+                <span>Check claim support</span>
+              </label>
+            </div>}
+          </div>
           <label className="sr-only" htmlFor="chat-input">Your question</label>
             <textarea
             ref={queryInputRef}
@@ -502,7 +529,7 @@ function WorkspaceApp() {
         copiedMessage={copiedMessage}
       />
       </div>
-      </div> : <PlaceholderPage path={visiblePath} theme={theme} onThemeChange={setTheme} />}
+      </div> : <PlaceholderPage path={visiblePath} theme={theme} onThemeChange={setTheme} conversations={recentConversations} />}
     </ApplicationShell>
     {!session && loginOpen && <AuthScreen onCancel={() => setLoginOpen(false)} onAuthenticated={() => setLoginOpen(false)} />}
     </>

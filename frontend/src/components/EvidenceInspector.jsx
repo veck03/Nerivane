@@ -148,8 +148,8 @@ function SourceResults({ message, selectedSourceId, selectedChunkIndex, citation
           </button>
           {selected && <div className="evidence-source-body">
             {(source.venue || source.pages?.length > 0) && <div className="evidence-source-meta">{[source.venue, source.pages?.length ? `Pages ${source.pages.join(', ')}` : ''].filter(Boolean).join(' · ')}</div>}
-            {source.doi && doiHref && <a className="evidence-doi-link" href={doiHref} target="_blank" rel="noreferrer">DOI: {source.doi}<span aria-hidden="true">↗</span></a>}
-            {!source.doi && source.paper_url && <a className="evidence-doi-link" href={source.paper_url} target="_blank" rel="noreferrer">Open paper<span aria-hidden="true">↗</span></a>}
+            {source.doi && doiHref && <a className="evidence-doi-link" href={doiHref} target="_blank" rel="noreferrer">DOI: {source.doi}</a>}
+            {!source.doi && source.paper_url && <a className="evidence-doi-link" href={source.paper_url} target="_blank" rel="noreferrer">Open paper</a>}
             {chunks.length > 0 ? <div className="evidence-chunk-list" aria-label={`Retrieved chunks from ${source.title}`}>
               {chunks.map((chunk, chunkIndex) => <details className="evidence-chunk" data-chunk-index={chunkIndex} key={`${message?.messageId}-${source.source_id}-chunk-${chunkIndex}`}>
                 <summary><span>Retrieved chunk {chunkIndex + 1}</span>{chunk.page_number != null && <span>Page {chunk.page_number}</span>}</summary>

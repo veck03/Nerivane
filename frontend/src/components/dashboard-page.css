@@ -143,3 +143,12 @@
   .suggestion-card, .dashboard-search, .dashboard-submit { transition: none; }
 }
 
+/* Match dashboard prompts to the assistant's neutral suggestion treatment */
+.suggestion-card { color:var(--content-primary); background:var(--surface-muted); border-color:var(--border-color); box-shadow:none; }
+.suggestion-card:hover:not(:disabled) { color:var(--content-primary); background:var(--surface-hover); border-color:var(--color-primary); box-shadow:none; }
+.suggestion-card-copy strong { color:var(--content-primary); }
+.suggestion-card-copy > span { color:var(--content-secondary); }
+.suggestion-card-icon,.tone-indigo .suggestion-card-icon,.tone-teal .suggestion-card-icon,.tone-violet .suggestion-card-icon,.tone-blue .suggestion-card-icon { color:var(--color-primary); background:var(--color-primary-light); }
+.suggestion-card-arrow { color:var(--content-muted); }
+:root[data-theme="dark"] .suggestion-card { background:var(--surface); border-color:var(--border-color); }
+:root[data-theme="dark"] .suggestion-card:hover:not(:disabled) { background:var(--surface-hover); border-color:var(--color-primary); }

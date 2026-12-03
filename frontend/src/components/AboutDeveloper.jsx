@@ -65,9 +65,16 @@ export default function AboutDeveloper() {
         </article>)}</div>
       </section>
       <aside className="about-sidebar-content">
-        <section><SectionTitle>Education</SectionTitle><div className="about-education-list">{education.map((item) => <article className="about-education-card" key={item.institution}>
-          <h3>{item.institution}</h3><p>{item.degree.split(/(CGPA: 9\.17|91\.8%)/).map((part) => /^(CGPA: 9\.17|91\.8%)$/.test(part) ? <strong className="about-academic-score" key={part}>{part}</strong> : part)}</p><div><span>{item.location}</span><span>{item.period}</span></div>
-        </article>)}</div></section>
+        <section><SectionTitle>Education</SectionTitle><div className="about-education-list">{education.map((item) => {
+          const score = item.degree.match(/9\.17|91\.8%/)?.[0]
+          const qualification = item.degree.replace(/\s*(?:CGPA:\s*)?(?:9\.17|Percentage:\s*91\.8%)\s*%?/, '').trim()
+          return <article className="about-education-card" key={item.institution}>
+          <div className="about-education-main">
+            <div className="about-education-info"><h3>{item.institution}</h3><p>{qualification}</p></div>
+            {score && <div className="about-score-block"><strong>{score}</strong><span>{score.includes('%') ? 'Percentage' : 'CGPA'}</span></div>}
+          </div>
+          <div className="about-education-meta"><span>{item.location}</span><span>{item.period}</span></div>
+        </article> })}</div></section>
         <section><SectionTitle>Technical competencies</SectionTitle><div className="about-skills-card">{skills.map((group) => <div className="about-skill-group" key={group.category}>
           <h3>{group.category}</h3><div className="about-tags">{group.items.map((skill) => <span key={skill}>{skill}</span>)}</div>
         </div>)}</div></section>

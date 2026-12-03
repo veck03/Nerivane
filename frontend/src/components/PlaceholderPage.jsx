@@ -1,4 +1,5 @@
 import { Icon } from './ApplicationShell.jsx'
+import { WorkspaceStats } from './DashboardPage.jsx'
 
 const descriptions = {
   '/dashboard': ['Your research overview will live here.', 'A workspace for recent activity, saved research, and dataset status.'],
@@ -14,7 +15,7 @@ const descriptions = {
 
 import './theme-settings.css'
 
-export default function PlaceholderPage({ path, theme, onThemeChange }) {
+export default function PlaceholderPage({ path, theme, onThemeChange, conversations = [] }) {
   const [title, description] = descriptions[path] || ['Page not found.', 'Choose a destination from the navigation.']
   if (path === '/settings') return <section className="settings-page" aria-labelledby="settings-title">
     <header className="settings-page-header">
@@ -36,6 +37,9 @@ export default function PlaceholderPage({ path, theme, onThemeChange }) {
       </div>
     </section>
   </section>
+  if (path === '/datasets') return <div className="dataset-page-with-stats">
+    <WorkspaceStats conversations={conversations} />
+  </div>
   return <section className="placeholder-page" aria-labelledby="placeholder-title">
     <div className="placeholder-card">
       <div className="placeholder-icon"><Icon name={path === '/datasets' || path === '/visualizations' ? 'datasets' : 'papers'} /></div>
