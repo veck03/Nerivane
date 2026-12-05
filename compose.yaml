@@ -1,10 +1,11 @@
+
 services:
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    image: nerivane-api:1.0
     ports:
-      - "${API_PORT:-8000}:8000"
+      - "127.0.0.1:8000:8000"
+    environment:
+      PORT: "8000"
     env_file:
       - path: ./backend/.env
         required: false

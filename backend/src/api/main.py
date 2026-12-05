@@ -26,9 +26,12 @@ CORS_ORIGINS = [
 
 
 app = FastAPI(
-    title="Ocean Research API",
-    description="Ask questions across the ocean dataset and indexed research papers.",
-    version="0.1.0",
+    title="Nerivane API",
+    telemetry={
+        "tracing": False,
+        "metrics": False,
+        "logs": False,
+    },
 )
 
 app.add_middleware(
