@@ -81,7 +81,7 @@ function WorkspaceApp() {
   const [copiedMessage, setCopiedMessage] = useState(false)
   const [initialPath] = useState(() => normalizePath(window.location.pathname || '/'))
   const [currentPath, setCurrentPath] = useState(initialPath)
-  const [theme, setTheme] = useState(() => window.localStorage.getItem('nerivane-theme') === 'dark' ? 'dark' : 'light')
+  const [theme, setTheme] = useState(() => window.localStorage.getItem('nerivane-theme') === 'light' ? 'light' : 'dark')
   const [loginOpen, setLoginOpen] = useState(() => window.location.pathname === '/login')
   const [guestRate, setGuestRate] = useState(() => readChatRateState(false))
   const visiblePath = currentPath
