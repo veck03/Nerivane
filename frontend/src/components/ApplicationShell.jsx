@@ -4,15 +4,6 @@ import './application-shell.css'
 const mainNavigation = [
   { label: 'Dashboard', path: '/dashboard', icon: 'dashboard' },
   { label: 'Research Assistant', path: '/research-assistant', icon: 'assistant' },
-  { label: 'Paper Library', path: '/papers', icon: 'papers' },
-  { label: 'Datasets', path: '/datasets', icon: 'datasets' },
-  { label: 'Visualizations', path: '/visualizations', icon: 'visualizations' },
-]
-
-const workspaceNavigation = [
-  { label: 'Projects', path: '/projects', icon: 'projects' },
-  { label: 'Shared Research', path: '/shared', icon: 'shared' },
-  { label: 'Notes', path: '/notes', icon: 'notes' },
 ]
 
 const bottomNavigation = [
@@ -23,12 +14,6 @@ const bottomNavigation = [
 const pageTitles = {
   '/research-assistant': 'Research Assistant',
   '/dashboard': 'Dashboard',
-  '/papers': 'Paper Library',
-  '/datasets': 'Datasets',
-  '/visualizations': 'Visualizations',
-  '/projects': 'Projects',
-  '/shared': 'Shared Research',
-  '/notes': 'Notes',
   '/settings': 'Settings',
   '/about': 'About Developer',
 }
@@ -92,7 +77,6 @@ export default function ApplicationShell({ children, currentPath, navigate, coll
       <div className="sidebar-scroll-area">
         <button className="new-chat-button" type="button" onClick={onNewChat} title={collapsed ? 'New chat' : undefined} disabled={busy}><Icon name="plus" />{!collapsed && <span>New Chat</span>}</button>
         <NavigationGroup title="Main" items={mainNavigation} currentPath={currentPath} navigate={navigate} collapsed={collapsed} onNavigate={onCloseMobile} />
-        <NavigationGroup title="Workspace" items={workspaceNavigation} currentPath={currentPath} navigate={navigate} collapsed={collapsed} onNavigate={onCloseMobile} />
         {!collapsed && <section className="conversation-history" aria-label="Recent conversations">
           <div className="history-heading"><span className="sidebar-section-label">History</span><span className="history-count">{conversations.length || ''}</span></div>
           <label className="conversation-search"><Icon name="search" /><span className="sr-only">Search conversations</span><input value={conversationSearch} onChange={(event) => setConversationSearch(event.target.value)} placeholder="Search conversations" />{conversationSearch && <button type="button" aria-label="Clear search" onClick={() => setConversationSearch('')}><Icon name="close" /></button>}</label>

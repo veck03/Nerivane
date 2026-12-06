@@ -1,13 +1,13 @@
 # Nerivane — Ocean Research Assistant
 
-A research assistant for querying the ocean Q1 2020 master dataset and an indexed collection of research papers. A Groq-backed router selects `data`, `paper`, `both`, or `none`. Paper retrieval uses hosted dense and BM25 search in Qdrant Cloud; data questions use tools over the master Zarr dataset.
+A research assistant for querying the ocean Q1 2020 master dataset and indexed research papers. Chat questions are routed automatically to `data`, `paper`, `both`, or `none`. Dashboard suggestion cards can start a paper, dataset, or combined workflow directly. Paper retrieval uses hybrid dense and BM25 search in Qdrant Cloud; data questions use tools over the master Zarr dataset.
 
 For the full workflow walkthrough and file/function reference, see [the project guide](docs/PROJECT_GUIDE.md).
 
 ## How a chat request works
 
 1. The React app sends a question to FastAPI.
-2. The router makes one Groq call and selects a route.
+2. The Groq router selects a route for typed questions. Dashboard suggestion cards supply a preset route and skip the router.
 3. The selected source agents run:
    - `data` or `both`: the ocean data agent chooses and calls Python data tools.
    - `paper` or `both`: Qdrant Cloud embeds the query and returns hybrid dense and keyword results.
@@ -19,6 +19,40 @@ For the full workflow walkthrough and file/function reference, see [the project 
 Paper citations use response-local labels such as `[S1, p. 4]`, mapped to stable paper IDs. The chat shows paper details and excerpts, links to available DOI or landing pages, and can copy references or download BibTeX.
 
 Dataset trend queries can return chart-ready monthly means for Q1 or daily values at a selected grid point. When those tools return a series, the chat renders it as a lightweight inline SVG bar or line chart. Missing observations remain gaps; no chart is shown when a tool returns only a single statistic or point value.
+
+## End-to-end workflow
+
+```mermaid
+flowchart TD
+    User[User asks a question] --> UI[React Dashboard or Research Assistant]
+    UI -->|Dashboard suggestion card| Directive[Add preset route directive]
+    UI -->|Typed question| API[POST /api/chat]
+    Directive --> API
+    API --> Auth{Bearer token supplied?}
+    Auth -->|No| Guest[Apply guest rate limit]
+    Auth -->|Yes| Verify[Validate token with Supabase and apply user rate limit]
+    Guest --> Route{Source directive present?}
+    Verify --> Route
+    Route -->|Yes| Fixed[Use selected route]
+    Route -->|No| Router[Groq router chooses data, paper, both, or none]
+    Fixed --> Sources{Selected route}
+    Router --> Sources
+    Sources -->|data or both| DataAgent[Groq data agent selects Python tools]
+    DataAgent --> Dataset[(Local ocean_q1_2020.zarr)]
+    Sources -->|paper or both| Retrieval[Hybrid dense and BM25 paper retrieval]
+    Retrieval --> Qdrant[(Qdrant Cloud)]
+    Sources -->|none| Final[Groq final-answer agent]
+    Dataset --> Final
+    Qdrant --> Final
+    Final --> Validate[Validate paper citations and format references]
+    Validate --> Check{Claim support requested?}
+    Check -->|Yes, on paper or both routes| Support[Groq evidence-support check]
+    Check -->|No, or not applicable| Result[Return answer, route, evidence, and warnings]
+    Support --> Result
+    Result --> Render[Render answer, evidence, and chart when a data series is returned]
+```
+
+Typed questions from either page use automatic routing. Dashboard suggestion cards start a preset paper, dataset, or combined route directly. Claim support runs only when requested for `paper` and `both` routes; it is a review aid, not proof.
 
 ## LLM call counts
 
@@ -33,7 +67,7 @@ These are logical Groq model invocations per question, not counting transient HT
 
 The data agent can select several Python tools during one model turn; those tool executions are not additional LLM calls. It allows up to three tool-producing rounds. It may make a fourth model call to decide it is finished or hit the round limit, so the maximum is four data-agent calls. The optional support check only runs on `paper` and `both` routes. It adds one call when paper sources or a data-agent result are present; it is skipped when there are no paper sources and `raw_data_output` is `None`.
 
-Dashboard source selection explicitly chooses Papers, Dataset, or Both, so that path skips the router call. Papers then uses one final-answer call; Dataset uses one to four data-agent calls plus one final call; Both adds Qdrant-backed paper retrieval and follows the Dataset call count. Normal Research Assistant chat uses automatic routing.
+Typed questions from the Dashboard and Research Assistant use automatic routing and the call counts in the table. Dashboard suggestion cards use preset routes and skip the router, saving one Groq call: the paper suggestion uses one final-answer call, while dataset and combined suggestions use one to four data-agent calls plus the final answer.
 
 ## Project layout
 
@@ -41,7 +75,7 @@ Dashboard source selection explicitly chooses Papers, Dataset, or Both, so that 
 backend/                 FastAPI app, agents, ingestion, and data tools
 docs/                    Detailed workflows and file/function reference
 data/                    Local ocean datasets (ignored by Git)
-frontend/react_app/      React + Vite chat frontend
+frontend/                React + Vite app and Supabase auth client
 notebooks/               Dataset inspection notebooks
 ```
 
@@ -59,8 +93,9 @@ Raw NetCDF files for inspection can be placed under `data/legacy_dataset/raw/`. 
 - [uv](https://docs.astral.sh/uv/)
 - Node.js and npm
 - A Groq API key
-- A Supabase project with email/password authentication enabled
+- A Qdrant Cloud collection and credentials for paper retrieval
 - The master Zarr dataset for ocean data questions
+- A Supabase project for optional sign-in (email/password or Google)
 
 ## Configure and install the backend
 
@@ -75,9 +110,9 @@ Edit `backend/.env` locally and set `GROQ_API_KEY`. `GROQ_CHAT_MODEL` is optiona
 
 ### Configure Supabase login
 
-In Supabase, enable the Email and Google providers. Copy the project's **Project URL** and **publishable key** into both `backend/.env` and `frontend/react_app/.env`, using the names shown in each `.env.example`. These are public project settings; do not put a service-role key in this app. In Google Cloud, create a Web OAuth client and enter its client ID and secret in the Supabase Google provider settings. Add the Supabase callback URL shown there to Google's authorized redirect URIs. Add your local app URLs (for example `http://localhost:5173` and `http://127.0.0.1:5173`) and production origin to Supabase Auth's allowed redirect URLs. Restart both processes after changing the app environment values. If email confirmation is enabled, new email/password users must confirm their email before signing in.
+In Supabase, enable the Email and Google providers. Copy the project's **Project URL** and **publishable key** into `backend/.env` and `frontend/.env`, using the names shown in each `.env.example`. These are public project settings; do not put a service-role key in this app. In Google Cloud, create a Web OAuth client and enter its client ID and secret in the Supabase Google provider settings. Add the Supabase callback URL shown there to Google's authorized redirect URIs. Add your local app URLs (for example `http://localhost:5173` and `http://127.0.0.1:5173`) and production origin to Supabase Auth's allowed redirect URLs. Restart both processes after changing the app environment values. If email confirmation is enabled, new email/password users must confirm their email before signing in.
 
-Guests can open every tab. Focusing the Research Assistant or Dashboard chat input prompts them to sign in; submitting Dashboard suggestions also requires a session. Signed-in users can use all chat features. The app reads the trusted `app_metadata.app_role` value and displays it in the sidebar; users without a role appear as `member`. FastAPI independently validates bearer tokens with Supabase before accepting `/api/chat` and `/api/auth/me`. Roles are informational for now; no feature restrictions are enforced. Set roles only through trusted Supabase admin/server tooling, never client-editable user metadata. Disable public sign-ups in Supabase Auth settings if accounts should be invite-only.
+Signing in is optional for chat. Guests can ask questions with a lower rate limit; signing in from the sidebar provides a higher limit. The app adds a Supabase bearer token when a session exists, and FastAPI validates it when supplied to `/api/chat`. `/api/auth/me` always requires a valid token. The app reads the trusted `app_metadata.app_role` value and displays it in the sidebar; users without a role appear as `member`. Roles are informational for now; no feature restrictions are enforced. Set roles only through trusted Supabase admin/server tooling, never client-editable user metadata. Disable public sign-ups in Supabase Auth settings if accounts should be invite-only.
 
 Install the Python dependencies:
 
@@ -130,12 +165,12 @@ Paper retrieval requires `QDRANT_URL` and `QDRANT_API_KEY`; the backend sends qu
 Start the frontend in a second terminal:
 
 ```powershell
-cd D:\Projects\Nerivane\frontend\react_app
+cd D:\Projects\Nerivane\frontend
 npm ci
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal, usually `http://localhost:5173`. The Dashboard is the default page and is available without signing in. Guests can open every tab and view recent conversations from the current browser session. Starting or sending a chat query opens a sign-in dialog over the current page. Click outside the dialog or choose “Continue as guest” to dismiss it. Signed-in users can use all chat features. The Research Assistant route is `/research-assistant`; `/` opens the Dashboard. Vite proxies `/api` requests to FastAPI at `127.0.0.1:8000`. Run `npm ci` when setting up or refreshing dependencies; start the frontend with `npm run dev`.
+Open the Vite URL printed in the terminal, usually `http://localhost:5173`. The Dashboard is the default page. Guests can chat; conversation history is kept in browser memory for the current session and is lost on reload. The Research Assistant route is `/research-assistant`; `/` opens the Dashboard. The sidebar also links to Settings and About Developer. Vite proxies `/api` requests to FastAPI at `127.0.0.1:8000`. Run `npm ci` when setting up or refreshing dependencies; start the frontend with `npm run dev`.
 
 ## Chat API
 
@@ -149,7 +184,7 @@ Open the Vite URL printed in the terminal, usually `http://localhost:5173`. The 
 }
 ```
 
-`verify_citations` is optional and defaults to `false`; setting it to `true` may add one Groq call when there is evidence to check. The response includes the selected route, answer, retrieved paper chunks and grouped references, source errors, citation warnings, and optional claim-check findings.
+`verify_citations` is optional and defaults to `false`; setting it to `true` requests a claim-support check on `paper` and `both` routes. It may be skipped when no evidence was retrieved. The response includes the selected route, answer, retrieved paper chunks and grouped references, source errors, citation warnings, and optional claim-check findings.
 
 ## Ingest papers
 
@@ -159,7 +194,7 @@ From `backend`, edit `QUERY` and `LIMIT` in `run_ingestion.py` if needed, then r
 uv run python run_ingestion.py
 ```
 
-OpenAlex search filters for works marked open access with full text available. The downloader tries OpenAlex-provided PDF URLs; some papers may still have no accessible direct PDF. PDFs are fetched into memory, parsed, and discarded without saving local copies. Text chunks and vectors are written to Qdrant Cloud. The Paper Library navigation currently opens a placeholder page; indexed papers remain available to the Research Assistant through retrieval.
+OpenAlex search filters for works marked open access with full text available. The downloader tries OpenAlex-provided PDF URLs; some papers may still have no accessible direct PDF. PDFs are fetched into memory, parsed, and discarded without saving local copies. Text chunks and vectors are written to Qdrant Cloud for Research Assistant retrieval.
 
 ## Other commands
 

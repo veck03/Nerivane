@@ -675,7 +675,7 @@ body { font-family:var(--font-family-base); color:var(--content-primary); backgr
 .dashboard-section-heading h3 { color:var(--sidebar-bg); font-size:18px; }
 .dashboard-stat-text strong { color:var(--sidebar-bg); font-size:18px; }
 .dashboard-stat-text small,.dashboard-search-hint,.dashboard-routing-note,.recent-empty p { color:var(--content-muted); font-size:11px; }
-.source-mode.is-selected,.recent-count,.evidence-count { color:var(--color-primary); background:var(--color-primary-light); border-color:var(--color-primary-light); }
+.recent-count,.evidence-count { color:var(--color-primary); background:var(--color-primary-light); border-color:var(--color-primary-light); }
 .tone-indigo .suggestion-card-icon,.dashboard-stat-icon.tone-indigo,.recent-conversation-icon { color:var(--color-primary); background:var(--color-primary-light); border-color:var(--color-primary-light); }
 .tone-teal .suggestion-card-icon,.dashboard-stat-icon.tone-teal,.dataset-tool-mark { color:var(--color-primary); background:var(--color-primary-light); }
 .topbar-heading h1 { font-size:18px; }
@@ -834,7 +834,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible 
 .dashboard-search:hover,.suggestion-card:hover:not(:disabled),.recent-conversation:hover,.evidence-source-select:hover { background:var(--surface-hover); }
 .dashboard-submit,.send-button { color:var(--content-on-primary); background:var(--color-primary); }
 .dashboard-submit:hover:not(:disabled),.send-button:hover:not(:disabled) { color:var(--content-on-primary); background:var(--color-primary-hover); }
-.sidebar-link.is-active,.source-mode.is-selected,.inline-citation,.evidence-toggle.is-active,.theme-selector button.is-selected { color:var(--color-primary); background:var(--color-primary-light); border-color:var(--color-primary); }
+.sidebar-link.is-active,.inline-citation,.evidence-toggle.is-active,.theme-selector button.is-selected { color:var(--color-primary); background:var(--color-primary-light); border-color:var(--color-primary); }
 .markdown-answer a:not(.inline-citation),.source-title-row a,.doi-link,.evidence-doi-link { color:var(--color-primary); }
 .markdown-answer a:not(.inline-citation):hover,.source-title-row a:hover,.doi-link:hover,.evidence-doi-link:hover { color:var(--color-primary-hover); }
 .claim-status.supported { color:var(--status-success); background:var(--status-success-bg); }

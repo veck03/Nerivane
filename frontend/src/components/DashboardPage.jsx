@@ -1,144 +1,227 @@
-import { useState } from 'react'
-import { Icon } from './ApplicationShell.jsx'
+import { useEffect, useRef, useState } from 'react'
 import './dashboard-page.css'
 
-const sourceModes = [
-  { id: 'papers', label: 'Papers', icon: 'papers' },
-  { id: 'dataset', label: 'Dataset', icon: 'datasets' },
-  { id: 'both', label: 'Both', icon: 'shared' },
+const sources = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'papers', label: 'Papers' },
+  { id: 'dataset', label: 'Dataset' },
+  { id: 'both', label: 'Both' },
 ]
 
-const suggestions = [
+const starters = [
   {
-    title: 'Explore Scientific Literature',
-    description: 'Find evidence and methods discussed across indexed research papers.',
+    tag: 'Papers',
+    title: 'Explore scientific literature',
+    text: 'Find evidence and methods across indexed research papers.',
     query: 'What do research papers report about ocean temperature profiles?',
     mode: 'papers',
-    icon: 'papers',
-    tone: 'indigo',
   },
   {
-    title: 'Analyze Research Datasets',
-    description: 'Ask for measurements and statistics from the master ocean dataset.',
+    tag: 'Dataset',
+    title: 'Analyze the ocean dataset',
+    text: 'Ask for measurements and statistics from the Q1 2020 master dataset.',
     query: 'What is the average sea surface temperature in January 2020?',
     mode: 'dataset',
-    icon: 'datasets',
-    tone: 'teal',
   },
   {
-    title: 'Compare Research Findings',
-    description: 'Bring dataset measurements together with published evidence.',
+    tag: 'Papers + Dataset',
+    title: 'Compare findings',
+    text: 'Bring dataset measurements together with published evidence.',
     query: 'Compare January 2020 sea surface temperature with findings in research papers.',
     mode: 'both',
-    icon: 'visualizations',
-    tone: 'violet',
   },
 ]
 
-function relativeTime(timestamp) {
-  if (!timestamp) return 'Time not available'
-  const time = new Date(timestamp).getTime()
-  if (!Number.isFinite(time)) return 'Time not available'
-  const elapsed = Math.max(0, Date.now() - time)
-  const minutes = Math.floor(elapsed / 60000)
-  if (minutes < 1) return 'Just now'
-  if (minutes < 60) return `${minutes}m ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  if (days === 1) return 'Yesterday'
-  if (days < 7) return `${days}d ago`
-  return new Date(time).toLocaleDateString()
-}
+const steps = [
+  ['You ask', 'Type a question or pick a starting point.'],
+  ['Route', 'Typed questions go to data, paper, both or none.'],
+  ['Retrieve', 'Python tools query the Zarr dataset; Qdrant runs hybrid dense and keyword search over papers.'],
+  ['Answer', 'One response is written from what was found, with checked citations.'],
+  ['Check support', 'Optional. Compares claims with the retrieved evidence.'],
+]
 
-function conversationPreview(conversation) {
-  const lastAssistant = [...(conversation.messages || [])].reverse().find((message) => message.role === 'assistant')
-  const lastUser = [...(conversation.messages || [])].reverse().find((message) => message.role === 'user')
-  return (lastAssistant?.text || lastUser?.text || '').replace(/\s+/g, ' ').trim()
-}
+const features = [
+  ['Page-level citations', 'Claims from papers carry labels like [S1, p. 4], validated against retrieved sources and mapped to stable paper IDs.'],
+  ['References to take with you', 'Open paper details and excerpts, follow DOI links, copy references or download BibTeX.'],
+  ['Charts from the dataset', 'Monthly means or daily grid-point values are drawn inline as bar or line charts. Missing observations stay as gaps.'],
+  ['Claim support check', 'Turn it on to compare an answer’s claims with the evidence. It is a review aid, not proof.'],
+]
 
-export default function DashboardPage({ conversations, onStartResearch, onOpenConversation, loading }) {
+const Check = () => (
+  <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+    <circle cx="10" cy="10" r="10" fill="#22c55e" />
+    <path d="M5.5 10.5l3 3 6-6.5" fill="none" stroke="#0a0a0a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+
+const Arrow = () => (
+  <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+    <path d="M4 10h11M10.5 5l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+
+export default function DashboardPage({ onStartResearch, loading = false }) {
   const [query, setQuery] = useState('')
-  const [sourceMode, setSourceMode] = useState('both')
+  const [source, setSource] = useState('auto')
+  const textareaRef = useRef(null)
 
-  function submitQuery(event) {
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+  }, [query])
+
+  function submit(event) {
     event.preventDefault()
-    const trimmedQuery = query.trim()
-    if (!trimmedQuery || loading) return
-    onStartResearch(trimmedQuery, sourceMode)
+    const trimmed = query.trim()
+    if (!trimmed || loading) return
+    onStartResearch(trimmed, source === 'auto' ? undefined : source)
     setQuery('')
   }
 
-  return <div className="dashboard-page">
-    <section className="dashboard-welcome" aria-labelledby="dashboard-title">
-      <div className="dashboard-welcome-copy">
-        <h2 id="dashboard-title">Explore scientific knowledge.</h2>
-      </div>
-      <form className="dashboard-search" onSubmit={submitQuery}>
-        <div className="dashboard-search-main">
-          <Icon name="search" />
-          <label className="sr-only" htmlFor="dashboard-query">Research question</label>
-          <textarea id="dashboard-query" value={query} onChange={(event) => setQuery(event.target.value)} rows="1" maxLength={3960} placeholder="Ask a question across papers and datasets…" disabled={loading} onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey) {
-              event.preventDefault()
-              event.currentTarget.form?.requestSubmit()
-            }
-          }} />
-          <button className="dashboard-submit" type="submit" disabled={!query.trim() || loading} aria-label="Start research query">
-            {loading ? <span className="dashboard-spinner" /> : <><span>Ask Nerivane</span><Icon name="send" /></>}
-          </button>
+  return (
+    <div className="nv-page">
+      {/* Glass navigation */}
+      <header className="nv-nav">
+        <div className="nv-nav-inner">
+          <a className="nv-logo" href="#top">
+            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+              <path d="M12 2c1.5 3 1.5 5 0 8-1.5-3-1.5-5 0-8zm0 12c1.5 3 1.5 5 0 8-1.5-3-1.5-5 0-8zM2 12c3-1.5 5-1.5 8 0-3 1.5-5 1.5-8 0zm12 0c3-1.5 5-1.5 8 0-3 1.5-5 1.5-8 0z" fill="currentColor" />
+            </svg>
+            Nerivane
+          </a>
+          <nav className="nv-links" aria-label="Primary">
+            <a href="#starters">Starting points</a>
+            <a href="#how">How it works</a>
+            <a href="#features">Features</a>
+          </nav>
+          <span className="nv-nav-spacer" />
         </div>
-        <div className="dashboard-search-footer">
-          <div className="dashboard-source-modes" role="radiogroup" aria-label="Select research sources">
-            <span className="source-mode-label">Use</span>
-            {sourceModes.map((mode) => <button key={mode.id} className={`source-mode${sourceMode === mode.id ? ' is-selected' : ''}`} type="button" role="radio" aria-checked={sourceMode === mode.id} onClick={() => setSourceMode(mode.id)} disabled={loading}>
-              <Icon name={mode.icon} /><span>{mode.label}</span>
-            </button>)}
+      </header>
+
+      {/* Stage: hero + preview. The chat box is sticky inside this block only. */}
+      <main className="nv-stage" id="top">
+        <section className="nv-hero">
+          <span className="nv-badge">Ocean Research Assistant <b>Q1 2020</b></span>
+          <h1>
+            Ask one question across <span className="nv-accent">ocean data</span> &amp; research papers
+          </h1>
+          <p className="nv-lede">
+            Nerivane searches indexed papers and the Q1 2020 ocean master dataset, then answers with
+            citations you can check.
+          </p>
+          <ul className="nv-checks">
+            <li><Check /> Page-level citations</li>
+            <li><Check /> Charts from the dataset</li>
+            <li><Check /> Automatic source routing</li>
+          </ul>
+        </section>
+
+        {/* Preview frame */}
+        <section className="nv-frame" aria-label="Example answer">
+          <div className="nv-frame-bar">
+            <i style={{ background: '#ff5f57' }} /><i style={{ background: '#febc2e' }} /><i style={{ background: '#28c840' }} />
+            <span className="nv-url">nerivane · assistant</span>
           </div>
-          <span className="dashboard-search-hint">Enter to submit · Shift + Enter for a new line</span>
+          <div className="nv-frame-body">
+            <div className="nv-bubble nv-user">Compare January 2020 sea surface temperature with the papers.</div>
+            <div className="nv-route">
+              <span>Route</span><code className="on">both</code><code>data</code><code>paper</code><code>none</code>
+            </div>
+            <div className="nv-bubble nv-answer">
+              <p>
+                The January mean from the dataset sits within the range reported in the literature
+                <em> [S1, p. 4]</em>, with the largest spread in the tropical band <em>[S2, p. 11]</em>.
+              </p>
+              <svg viewBox="0 0 240 70" className="nv-chart" aria-hidden="true">
+                {[28, 40, 34, 52, 46, 58, 44].map((h, i) => (
+                  <rect key={i} x={8 + i * 33} y={66 - h} width="22" height={h} rx="4" />
+                ))}
+              </svg>
+            </div>
+          </div>
+        </section>
+
+        {/* Sticky chat box */}
+        <div className="nv-chat-sticky">
+          <form className="nv-chat" onSubmit={submit}>
+            <label className="nv-sr" htmlFor="nv-query">Research question</label>
+            <textarea
+              ref={textareaRef}
+              id="nv-query"
+              rows="2"
+              maxLength={3960}
+              value={query}
+              disabled={loading}
+              placeholder="Ask a question across papers and datasets…"
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  e.currentTarget.form?.requestSubmit()
+                }
+              }}
+            />
+            <div className="nv-chat-foot">
+              <div className="nv-source" role="group" aria-label="Source">
+                {sources.map((s) => (
+                  <button key={s.id} type="button" aria-pressed={source === s.id} disabled={loading} onClick={() => setSource(s.id)}>
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+              <button className="nv-send" type="submit" disabled={!query.trim() || loading} aria-label="Ask Nerivane">
+                {loading ? <span className="nv-spin" /> : <Arrow />}
+              </button>
+            </div>
+          </form>
         </div>
-      </form>
-      <p className="dashboard-routing-note">Your source choice routes this query through the existing research workflow.</p>
-    </section>
+      </main>
 
-    <section className="dashboard-suggestions" aria-labelledby="suggestions-title">
-      <div className="dashboard-section-heading"><div><span className="dashboard-section-eyebrow">Get started</span><h3 id="suggestions-title">Choose a research direction</h3></div></div>
-      <div className="suggestion-grid">
-        {suggestions.map((item) => <button className={`suggestion-card tone-${item.tone}`} key={item.title} type="button" onClick={() => onStartResearch(item.query, item.mode)} disabled={loading}>
-          <span className="suggestion-card-icon"><Icon name={item.icon} /></span>
-          <span className="suggestion-card-copy"><strong>{item.title}</strong><span>{item.description}</span></span>
-          <span className="suggestion-card-arrow" aria-hidden="true">↗</span>
-        </button>)}
-      </div>
-    </section>
+      {/* Next sections */}
+      <section className="nv-section" id="starters">
+        <h2>Starting points</h2>
+        <p className="nv-sub">Each one goes straight to its source and skips the router.</p>
+        <div className="nv-grid nv-grid-3">
+          {starters.map((s) => (
+            <button key={s.title} type="button" className="nv-card nv-starter" disabled={loading} onClick={() => onStartResearch(s.query, s.mode)}>
+              <span className="nv-tag">{s.tag}</span>
+              <strong>{s.title}</strong>
+              <span>{s.text}</span>
+              <small>{s.query}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="nv-section" id="how">
+        <h2>How Nerivane answers</h2>
+        <p className="nv-sub">Your question is routed to the sources it needs, then one answer is written from what was found.</p>
+        <ol className="nv-steps">
+          {steps.map(([t, d], i) => (
+            <li key={t} className="nv-card">
+              <span className="nv-num">{i + 1}</span>
+              <strong>{t}</strong>
+              <span>{d}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
 
-    <WorkspaceStats conversations={conversations} />
+      <section className="nv-section" id="features">
+        <h2>Answers you can check</h2>
+        <p className="nv-sub">Research answers are only useful if you can trace them.</p>
+        <div className="nv-grid nv-grid-2">
+          {features.map(([t, d]) => (
+            <div key={t} className="nv-card">
+              <strong>{t}</strong>
+              <span>{d}</span>
+            </div>
+          ))}
+        </div>
+      </section>
 
-    <section className="dashboard-recent" aria-labelledby="recent-conversations-title">
-      <div className="dashboard-section-heading recent-heading"><div><span className="dashboard-section-eyebrow">Your activity</span><h3 id="recent-conversations-title">Recent conversations</h3></div><span className="recent-count">{conversations.length}</span></div>
-      {conversations.length ? <div className="recent-conversation-list">
-        {conversations.slice(0, 5).map((conversation) => <button className="recent-conversation" key={conversation.id} type="button" onClick={() => onOpenConversation(conversation.id)}>
-          <span className="recent-conversation-icon"><Icon name="assistant" /></span>
-          <span className="recent-conversation-copy"><strong>{conversation.title}</strong><span>{conversationPreview(conversation) || 'No preview available'}</span></span>
-          <span className="recent-conversation-time">{relativeTime(conversation.updatedAt || conversation.messages?.at(-1)?.createdAt)}</span>
-          <span className="recent-chevron" aria-hidden="true">›</span>
-        </button>)}
-      </div> : <div className="recent-empty"><span className="recent-empty-icon"><Icon name="assistant" /></span><div><strong>No conversations yet</strong><p>Your recent research sessions will appear here.</p></div></div>}
-    </section>
-  </div>
-}
-
-export function WorkspaceStats({ conversations = [] }) {
-  const stats = [
-    { label: 'Indexed papers', value: '—', note: 'Corpus total is not exposed by the API', icon: 'papers', tone: 'indigo' },
-    { label: 'Available datasets', value: '1', note: 'ocean_q1_2020.zarr · configured master', icon: 'datasets', tone: 'teal' },
-    { label: 'Research conversations', value: String(conversations.length), note: 'In this browser session', icon: 'shared', tone: 'violet' },
-    { label: 'Saved references', value: '—', note: 'Saved references are not tracked', icon: 'notes', tone: 'blue' },
-  ]
-  return <section className="dashboard-stats" aria-label="Workspace statistics">
-    {stats.map((stat) => <article className="dashboard-stat-card" key={stat.label}>
-      <div className={`dashboard-stat-icon tone-${stat.tone}`}><Icon name={stat.icon} /></div>
-      <div className="dashboard-stat-text"><span>{stat.label}</span><strong>{stat.value}</strong><small>{stat.note}</small></div>
-    </article>)}
-  </section>
+      <footer className="nv-footer">© 2026 Nerivane · Ocean Research Assistant</footer>
+    </div>
+  )
 }

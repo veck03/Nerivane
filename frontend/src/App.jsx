@@ -10,6 +10,7 @@ import MarkdownAnswer from './components/MarkdownAnswer.jsx'
 import PlaceholderPage from './components/PlaceholderPage.jsx'
 import AboutDeveloper from './components/AboutDeveloper.jsx'
 import AuthScreen from './components/AuthScreen.jsx'
+import './graphite-theme.css'
 
 const starterQuestions = [
   'Plot a chart of monthly mean sea surface temperature from January through March 2020.',
@@ -50,7 +51,8 @@ function readChatRateState(isSignedIn) {
 }
 
 function normalizePath(path) {
-  return path === '/' || path === '/login' ? '/dashboard' : path
+  const removedPages = ['/papers', '/datasets', '/visualizations', '/projects', '/shared', '/notes']
+  return path === '/' || path === '/login' || removedPages.includes(path) ? '/dashboard' : path
 }
 
 function downloadBibtex(sources) {
@@ -279,7 +281,7 @@ function WorkspaceApp() {
       setError(message)
       setMessages((current) => [
         ...current,
-        { role: 'assistant', text: `I couldn’t complete that request. ${message}`, failed: true, createdAt: new Date().toISOString() },
+        { role: 'assistant', text: ` couldn’t complete that request. ${message}`, failed: true, createdAt: new Date().toISOString() },
       ])
     } finally {
       setLoading(false)
@@ -365,7 +367,19 @@ function WorkspaceApp() {
     : 'New research conversation'
   const latestAssistantMessage = [...messages].reverse().find((message) => message.role === 'assistant')
   const evidenceMessage = messages.find((message) => message.messageId === evidenceMessageId) || latestAssistantMessage
-
+  if (visiblePath === '/dashboard') {
+    return (
+      <>
+        <DashboardPage
+          conversations={recentConversations}
+          onStartResearch={startResearchFromDashboard}
+          onOpenConversation={selectConversation}
+          loading={loading}
+        />
+        {!session && loginOpen && <AuthScreen onCancel={() => setLoginOpen(false)} onAuthenticated={() => setLoginOpen(false)} />}
+      </>
+    )
+  }
   return (
     <>
     <ApplicationShell
@@ -386,9 +400,8 @@ function WorkspaceApp() {
       onSignOut={signOut}
       onSignIn={requestLogin}
     >
-      {visiblePath === '/dashboard' ? <DashboardPage conversations={recentConversations} onStartResearch={startResearchFromDashboard} onOpenConversation={selectConversation} loading={loading} />
-        : visiblePath === '/about' ? <AboutDeveloper />
-        : visiblePath === '/research-assistant' ? <div className="research-assistant-page">
+        {visiblePath === '/about' ? <AboutDeveloper />
+          : visiblePath === '/research-assistant' ? <div className="research-assistant-page">
       <header className="conversation-header">
         <div className="assistant-header-left">
           <button className="icon-button mobile-menu-button" type="button" aria-label="Open navigation" onClick={() => setMobileSidebarOpen((open) => !open)}><Icon name="menu" /></button>
@@ -535,6 +548,8 @@ function WorkspaceApp() {
     </>
   )
 }
+
+
 
 function App() {
   const { loading } = useAuth()
