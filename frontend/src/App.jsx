@@ -371,11 +371,12 @@ function WorkspaceApp() {
     return (
       <>
         <DashboardPage
-          conversations={recentConversations}
-          onStartResearch={startResearchFromDashboard}
-          onOpenConversation={selectConversation}
-          loading={loading}
-        />
+  conversations={recentConversations}
+  onStartResearch={startResearchFromDashboard}
+  onOpenConversation={selectConversation}
+  navigate={navigate}
+  loading={loading}
+/>
         {!session && loginOpen && <AuthScreen onCancel={() => setLoginOpen(false)} onAuthenticated={() => setLoginOpen(false)} />}
       </>
     )

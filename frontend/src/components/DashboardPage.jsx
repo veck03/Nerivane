@@ -60,7 +60,7 @@ const Arrow = () => (
   </svg>
 )
 
-export default function DashboardPage({ onStartResearch, loading = false }) {
+export default function DashboardPage({ onStartResearch, loading = false, navigate }) {
   const [query, setQuery] = useState('')
   const [source, setSource] = useState('auto')
   const textareaRef = useRef(null)
@@ -96,7 +96,13 @@ export default function DashboardPage({ onStartResearch, loading = false }) {
             <a href="#how">How it works</a>
             <a href="#features">Features</a>
           </nav>
-          <span className="nv-nav-spacer" />
+          <a
+  className="nv-nav-link"
+  href="/research-assistant"
+  onClick={(e) => { e.preventDefault(); navigate?.('/research-assistant') }}
+>
+  Research Assistant
+</a>
         </div>
       </header>
 
