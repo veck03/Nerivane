@@ -236,7 +236,7 @@ function WorkspaceApp() {
         both: '[[NERIVANE_SOURCE_MODE:BOTH]]',
       }[sourceMode]
       const requestQuery = sourceDirective ? `${sourceDirective}\n${text}` : text
-      const response = await fetch('/api/chat', {
+      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || ''}/api/chat`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
