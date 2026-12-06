@@ -44,7 +44,7 @@ function toolLabel(tool) {
   })[tool] || tool || 'Dataset tool'
 }
 
-function DatasetResults({ message }) {
+export function DatasetResults({ message }) {
   if (!message || !['data', 'both'].includes(message.route)) {
     return <div className="evidence-empty"><span className="evidence-empty-mark">∅</span><strong>No dataset accessed</strong><p>This answer did not use the ocean dataset.</p></div>
   }
@@ -115,9 +115,24 @@ function DatasetResults({ message }) {
   </div>
 }
 
-function SourceResults({ message, selectedSourceId, selectedChunkIndex, citationRequestId, onSelectSource, active }) {
+function buildTurns(messages) {
+  const turns = []
+  let question = ''
+  for (const item of messages || []) {
+    if (item.role === 'user') question = item.text
+    else if (item.role === 'assistant' && !item.failed && item.messageId != null) turns.push({ message: item, question })
+  }
+  return turns
+}
+
+function TurnHeading({ index, question }) {
+  return <div className="evidence-turn-heading"><span>Q{index + 1}</span><strong title={question}>{question}</strong></div>
+}
+
+function SourceResults({ turns, selectedSourceId, selectedChunkIndex, citationRequestId, onSelectSource, active }) {
   const panelContentRef = useRef(null)
-  const sources = message?.paperSources || []
+  const total = turns.reduce((count, turn) => count + (turn.message.paperSources?.length || 0), 0)
+  const answered = turns.filter((turn) => turn.message.paperSources?.length).length
 
   useEffect(() => {
     if (!active || !selectedSourceId || selectedChunkIndex == null || !panelContentRef.current) return
@@ -129,37 +144,52 @@ function SourceResults({ message, selectedSourceId, selectedChunkIndex, citation
     chunk.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     const timer = window.setTimeout(() => chunk.classList.remove('is-highlighted'), 2400)
     return () => window.clearTimeout(timer)
-  }, [active, citationRequestId, message?.messageId, selectedSourceId, selectedChunkIndex])
+  }, [active, citationRequestId, selectedSourceId, selectedChunkIndex])
 
-  if (!sources.length) return <div className="evidence-empty"><span className="evidence-empty-mark">∅</span><strong>No paper sources</strong><p>This answer did not retrieve research papers.</p></div>
+  // Jump to the newest answer's evidence when a new answer arrives
+  useEffect(() => {
+    if (!active) return
+    const groups = panelContentRef.current?.querySelectorAll('.evidence-turn')
+    groups?.[groups.length - 1]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [turns.length]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!total) return <div className="evidence-empty"><span className="evidence-empty-mark">∅</span><strong>No paper sources</strong><p>No answer in this conversation has retrieved research papers yet.</p></div>
 
   return <div className="evidence-panel-content source-evidence-content" ref={panelContentRef}>
-    <div className="evidence-section-heading"><div><strong>Research papers</strong><span>{sources.length} {sources.length === 1 ? 'source' : 'sources'} used in this answer</span></div><span className="evidence-count">{sources.length}</span></div>
-    <div className="evidence-source-list">
-      {sources.map((source) => {
-        const selected = source.source_id === selectedSourceId
-        const chunks = source.excerpts || []
-        const doiHref = source.doi_url || source.paper_url || (source.doi ? `https://doi.org/${source.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '')}` : '')
-        return <article className={`evidence-source-card${selected ? ' is-selected' : ''}`} data-source-id={source.source_id} key={`${message?.messageId}-${source.source_id}`}>
-          <button className="evidence-source-select" type="button" aria-expanded={selected} onClick={() => onSelectSource(source)}>
-            <span className="evidence-source-chevron" aria-hidden="true">⌄</span>
-            <span className="evidence-source-copy"><strong title={source.title}>{source.title}</strong><span>{source.authors || 'Unknown author'}{source.publication_year ? ` · ${source.publication_year}` : ''}</span></span>
-            {source.cited && <span className="evidence-cited-tag">Cited</span>}
-          </button>
-          {selected && <div className="evidence-source-body">
-            {(source.venue || source.pages?.length > 0) && <div className="evidence-source-meta">{[source.venue, source.pages?.length ? `Pages ${source.pages.join(', ')}` : ''].filter(Boolean).join(' · ')}</div>}
-            {source.doi && doiHref && <a className="evidence-doi-link" href={doiHref} target="_blank" rel="noreferrer">DOI: {source.doi}</a>}
-            {!source.doi && source.paper_url && <a className="evidence-doi-link" href={source.paper_url} target="_blank" rel="noreferrer">Open paper</a>}
-            {chunks.length > 0 ? <div className="evidence-chunk-list" aria-label={`Retrieved chunks from ${source.title}`}>
-              {chunks.map((chunk, chunkIndex) => <details className="evidence-chunk" data-chunk-index={chunkIndex} key={`${message?.messageId}-${source.source_id}-chunk-${chunkIndex}`}>
-                <summary><span>Retrieved chunk {chunkIndex + 1}</span>{chunk.page_number != null && <span>Page {chunk.page_number}</span>}</summary>
-                <p>{chunk.text}</p>
-              </details>)}
-            </div> : <p className="evidence-no-chunks">No retrieved excerpts were returned for this paper.</p>}
-          </div>}
-        </article>
-      })}
-    </div>
+    <div className="evidence-section-heading"><div><strong>Research papers</strong><span>{total} {total === 1 ? 'source' : 'sources'} across {answered} {answered === 1 ? 'answer' : 'answers'}</span></div><span className="evidence-count">{total}</span></div>
+    {turns.map((turn, turnIndex) => {
+      const sources = turn.message.paperSources || []
+      if (!sources.length) return null
+      return <section className="evidence-turn" key={turn.message.messageId}>
+        <TurnHeading index={turnIndex} question={turn.question} />
+        <div className="evidence-source-list">
+          {sources.map((source) => {
+            const sourceKey = `${turn.message.messageId}:${source.source_id}`
+            const selected = sourceKey === selectedSourceId
+            const chunks = source.excerpts || []
+            const doiHref = source.doi_url || source.paper_url || (source.doi ? `https://doi.org/${source.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '')}` : '')
+            return <article className={`evidence-source-card${selected ? ' is-selected' : ''}`} data-source-id={sourceKey} key={sourceKey}>
+              <button className="evidence-source-select" type="button" aria-expanded={selected} onClick={() => onSelectSource(sourceKey)}>
+                <span className="evidence-source-chevron" aria-hidden="true">⌄</span>
+                <span className="evidence-source-copy"><strong title={source.title}>{source.title}</strong><span>{source.authors || 'Unknown author'}{source.publication_year ? ` · ${source.publication_year}` : ''}</span></span>
+                {source.cited && <span className="evidence-cited-tag">Cited</span>}
+              </button>
+              {selected && <div className="evidence-source-body">
+                {(source.venue || source.pages?.length > 0) && <div className="evidence-source-meta">{[source.venue, source.pages?.length ? `Pages ${source.pages.join(', ')}` : ''].filter(Boolean).join(' · ')}</div>}
+                {source.doi && doiHref && <a className="evidence-doi-link" href={doiHref} target="_blank" rel="noreferrer">DOI: {source.doi}</a>}
+                {!source.doi && source.paper_url && <a className="evidence-doi-link" href={source.paper_url} target="_blank" rel="noreferrer">Open paper</a>}
+                {chunks.length > 0 ? <div className="evidence-chunk-list" aria-label={`Retrieved chunks from ${source.title}`}>
+                  {chunks.map((chunk, chunkIndex) => <details className="evidence-chunk" data-chunk-index={chunkIndex} key={`${sourceKey}-chunk-${chunkIndex}`}>
+                    <summary><span>Retrieved chunk {chunkIndex + 1}</span>{chunk.page_number != null && <span>Page {chunk.page_number}</span>}</summary>
+                    <p>{chunk.text}</p>
+                  </details>)}
+                </div> : <p className="evidence-no-chunks">No retrieved excerpts were returned for this paper.</p>}
+              </div>}
+            </article>
+          })}
+        </div>
+      </section>
+    })}
   </div>
 }
 
@@ -182,16 +212,44 @@ function routeLabelsForEvidence(route) {
   return ({ data: 'Ocean dataset', paper: 'Research papers', both: 'Ocean dataset + research papers', none: 'General answer' })[route] || 'Not available'
 }
 
-export default function EvidenceInspector({ open, activeTab, onSelectTab, onClose, message, selectedSourceId, selectedChunkIndex, citationRequestId, onSelectSource, onCopyReferences, onDownloadBibtex, copiedMessage }) {
+function AllDatasetResults({ messages }) {
+  const turns = []
+  let question = ''
+  let number = 0
+  for (const item of messages || []) {
+    if (item.role === 'user') question = item.text
+    else if (item.role === 'assistant' && !item.failed && item.messageId != null) {
+      number += 1
+      if (['data', 'both'].includes(item.route)) turns.push({ item, question, number })
+    }
+  }
+  if (!turns.length) return <DatasetResults message={null} />
+  return turns.map(({ item, question: q, number: n }) => <section className="evidence-turn" key={item.messageId}>
+    <div className="evidence-turn-heading"><span>Q{n}</span><strong title={q}>{q}</strong></div>
+    <DatasetResults message={item} />
+  </section>)
+}
+
+export default function EvidenceInspector({ open, activeTab, onSelectTab, onClose, message, messages, selectedSourceId, selectedChunkIndex, citationRequestId, onSelectSource, onCopyReferences, onDownloadBibtex, copiedMessage }) {
+  const turns = buildTurns(messages)
+  const seen = new Set()
+  const allSources = turns.flatMap((turn) => turn.message.paperSources || []).filter((source) => {
+    const key = source.reference || source.title
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  const dataTurns = turns.map((turn, index) => ({ ...turn, index })).filter((turn) => ['data', 'both'].includes(turn.message.route))
+
   return <>
     <button className={`evidence-drawer-scrim${open ? ' is-visible' : ''}`} type="button" aria-label="Close evidence inspector" onClick={onClose} />
     <aside id="evidence-inspector" className={`evidence-inspector${open ? ' is-open' : ''}`} aria-label="Evidence inspector" aria-hidden={!open}>
       <div className="evidence-inspector-header">
         <div><span className="evidence-header-eyebrow">Context</span><h2>Evidence inspector</h2></div>
         <div className="evidence-header-actions">
-          {activeTab === 'sources' && message?.paperSources?.length > 0 && <>
-            <button type="button" className="evidence-text-action" onClick={onCopyReferences}>{copiedMessage === message.messageId ? 'Copied' : 'Copy refs'}</button>
-            <button type="button" className="evidence-text-action" onClick={() => onDownloadBibtex(message.paperSources)}>BibTeX</button>
+          {activeTab === 'sources' && allSources.length > 0 && <>
+            <button type="button" className="evidence-text-action" onClick={() => onCopyReferences(allSources)}>{copiedMessage ? 'Copied' : 'Copy refs'}</button>
+            <button type="button" className="evidence-text-action" onClick={() => onDownloadBibtex(allSources)}>BibTeX</button>
           </>}
           <button className="icon-button evidence-close" type="button" aria-label="Close evidence inspector" onClick={onClose}><Icon name="close" /></button>
         </div>
@@ -200,8 +258,12 @@ export default function EvidenceInspector({ open, activeTab, onSelectTab, onClos
         {tabs.map((tab) => <button key={tab.id} type="button" role="tab" id={`evidence-tab-${tab.id}`} aria-selected={activeTab === tab.id} aria-controls="evidence-tab-panel" className={`evidence-tab${activeTab === tab.id ? ' is-active' : ''}`} onClick={() => onSelectTab(tab.id)}>{tab.label}</button>)}
       </div>
       <div className="evidence-tab-panel" id="evidence-tab-panel" role="tabpanel" aria-labelledby={`evidence-tab-${activeTab}`}>
-        <div hidden={activeTab !== 'sources'}><SourceResults active={activeTab === 'sources'} message={message} selectedSourceId={selectedSourceId} selectedChunkIndex={selectedChunkIndex} citationRequestId={citationRequestId} onSelectSource={onSelectSource} /></div>
-        <div hidden={activeTab !== 'dataset'}><DatasetResults message={message} /></div>
+        <div hidden={activeTab !== 'sources'}><SourceResults active={activeTab === 'sources'} turns={turns} selectedSourceId={selectedSourceId} selectedChunkIndex={selectedChunkIndex} citationRequestId={citationRequestId} onSelectSource={onSelectSource} /></div>
+        <div hidden={activeTab !== 'dataset'}>
+          {dataTurns.length
+            ? dataTurns.map((turn) => <section className="evidence-turn" key={turn.message.messageId}><TurnHeading index={turn.index} question={turn.question} /><DatasetResults message={turn.message} /></section>)
+            : <DatasetResults message={null} />}
+        </div>
         <div hidden={activeTab !== 'details'}><OperationDetails message={message} /></div>
       </div>
     </aside>

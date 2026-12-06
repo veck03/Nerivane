@@ -1,0 +1,57 @@
+.evidence-page { width: min(100%, 1280px); margin: 0 auto; display: grid; gap: 18px; padding-bottom: 48px; color: var(--reading-text, var(--content-secondary)); }
+.ep-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.ep-eyebrow { color: var(--reading-muted, var(--content-muted)); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.ep-header h2 { margin: 6px 0 4px; color: var(--reading-heading, var(--content-primary)); font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+.ep-header p { margin: 0; color: var(--reading-muted, var(--content-muted)); font-size: 13px; }
+.ep-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ep-actions button { padding: 8px 14px; border: 1px solid var(--panel-border, var(--border-color)); border-radius: 10px; background: var(--panel-raised, var(--surface-muted)); color: var(--reading-text, var(--content-primary)); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ep-actions button:hover { background: var(--surface-hover-strong, var(--surface-hover)); }
+.ep-actions .ep-primary { background: var(--color-primary); color: var(--content-on-primary); border-color: var(--color-primary); }
+.ep-actions .ep-primary:hover { background: var(--color-primary-hover); }
+
+.ep-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--panel-border, var(--border-color)); }
+.ep-tabs { display: flex; gap: 4px; }
+.ep-tabs button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--reading-muted, var(--content-muted)); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ep-tabs button span { padding: 1px 7px; border-radius: 999px; background: var(--panel-raised, var(--surface-muted)); font-size: 11px; }
+.ep-tabs button.is-active { color: var(--reading-heading, var(--content-primary)); border-bottom-color: var(--reading-heading, var(--content-primary)); }
+.ep-check { display: inline-flex; align-items: center; gap: 8px; color: var(--reading-muted, var(--content-muted)); font-size: 13px; cursor: pointer; }
+
+.ep-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
+.ep-rail { position: sticky; top: 16px; display: grid; gap: 4px; max-height: calc(100vh - 120px); overflow-y: auto; }
+.ep-rail-label { padding: 0 8px 6px; color: var(--reading-muted, var(--content-muted)); font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.ep-rail button { display: flex; align-items: baseline; gap: 8px; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: var(--reading-text, var(--content-secondary)); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ep-rail button:hover { background: var(--panel-raised, var(--surface-hover)); }
+.ep-rail button span { flex: 0 0 auto; color: var(--reading-muted, var(--content-muted)); font-size: 11px; font-weight: 600; }
+.ep-rail button em { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
+
+.ep-content { display: grid; gap: 28px; min-width: 0; }
+.ep-turn { display: grid; gap: 12px; scroll-margin-top: 16px; }
+.ep-turn-head { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--panel-border, var(--border-color)); }
+.ep-turn-head span { flex: 0 0 auto; padding: 2px 8px; border-radius: 6px; background: var(--panel-raised, var(--surface-muted)); color: var(--reading-muted, var(--content-muted)); font-size: 11px; font-weight: 600; }
+.ep-turn-head h3 { flex: 1; min-width: 0; margin: 0; color: var(--reading-heading, var(--content-primary)); font-size: 15px; font-weight: 600; }
+.ep-turn-head small { flex: 0 0 auto; color: var(--reading-muted, var(--content-muted)); font-size: 12px; }
+
+.ep-source { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--panel-border, var(--border-color)); border-radius: 14px; background: var(--panel-surface, var(--surface)); }
+.ep-source > header { display: flex; justify-content: space-between; gap: 14px; }
+.ep-source > header strong { display: block; color: var(--reading-heading, var(--content-primary)); font-size: 15px; font-weight: 600; line-height: 1.4; }
+.ep-source > header span { color: var(--reading-muted, var(--content-muted)); font-size: 13px; }
+.ep-tags { display: flex; flex: 0 0 auto; align-items: flex-start; gap: 6px; }
+.ep-tags span { padding: 2px 8px; border-radius: 6px; background: var(--panel-raised, var(--surface-muted)); color: var(--reading-text, var(--content-primary)); font-size: 11px; font-weight: 600; }
+.ep-meta { margin: 0; color: var(--reading-muted, var(--content-muted)); font-size: 13px; }
+.ep-link { color: var(--reading-heading, var(--content-primary)); font-size: 13px; text-decoration-color: var(--reading-muted, var(--content-muted)); }
+.ep-chunks { display: grid; gap: 8px; margin-top: 4px; }
+.ep-chunk { padding: 12px 14px; border: 1px solid var(--panel-border, var(--border-color)); border-radius: 10px; background: var(--panel-raised, var(--surface-muted)); }
+.ep-chunk-head { display: flex; justify-content: space-between; margin-bottom: 6px; color: var(--reading-muted, var(--content-muted)); font-size: 12px; font-weight: 600; }
+.ep-chunk p { margin: 0; color: var(--reading-text, var(--content-secondary)); font-size: 14px; line-height: 1.65; }
+
+.ep-empty { padding: 40px 20px; border: 1px dashed var(--panel-border, var(--border-color)); border-radius: 14px; text-align: center; color: var(--reading-muted, var(--content-muted)); }
+.ep-empty strong { display: block; margin-bottom: 6px; color: var(--reading-heading, var(--content-primary)); }
+.ep-empty p { margin: 0; font-size: 13px; }
+
+@media (max-width: 900px) {
+  .ep-layout { grid-template-columns: 1fr; }
+  .ep-rail { position: static; grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; max-height: none; }
+  .ep-rail-label { display: none; }
+}
+
+.ep-layout { grid-template-columns: minmax(0, 1fr); }

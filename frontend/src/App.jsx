@@ -10,7 +10,8 @@ import MarkdownAnswer from './components/MarkdownAnswer.jsx'
 import PlaceholderPage from './components/PlaceholderPage.jsx'
 import AboutDeveloper from './components/AboutDeveloper.jsx'
 import AuthScreen from './components/AuthScreen.jsx'
-import './graphite-theme.css'
+import EvidencePage from './components/EvidencePage.jsx'
+import './graphite-theme.css' // keep last so it overrides the other stylesheets
 
 const starterQuestions = [
   'Plot a chart of monthly mean sea surface temperature from January through March 2020.',
@@ -77,7 +78,7 @@ function WorkspaceApp() {
   const [error, setError] = useState('')
   const [verifyCitations, setVerifyCitations] = useState(false)
   const [composerOptionsOpen, setComposerOptionsOpen] = useState(false)
-  const [copiedMessage, setCopiedMessage] = useState(null)
+  const [copiedMessage, setCopiedMessage] = useState(false)
   const [initialPath] = useState(() => normalizePath(window.location.pathname || '/'))
   const [currentPath, setCurrentPath] = useState(initialPath)
   const [theme, setTheme] = useState(() => window.localStorage.getItem('nerivane-theme') === 'dark' ? 'dark' : 'light')
@@ -167,7 +168,7 @@ function WorkspaceApp() {
     setActiveConversationId(selected.id)
     const latestAssistant = [...selected.messages].reverse().find((message) => message.role === 'assistant')
     setEvidenceMessageId(latestAssistant?.messageId ?? null)
-    setSelectedSourceId(latestAssistant?.paperSources?.[0]?.source_id ?? null)
+    setSelectedSourceId(latestAssistant?.paperSources?.[0] ? `${latestAssistant.messageId}:${latestAssistant.paperSources[0].source_id}` : null)
     setSelectedChunkIndex(null)
     setQuery('')
     setError('')
@@ -256,22 +257,22 @@ function WorkspaceApp() {
       }
 
       const assistantMessage = {
-          role: 'assistant',
-          text: result.answer,
-          createdAt: new Date().toISOString(),
-          route: result.route,
-          sourceErrors: result.source_errors,
-          paperSources: result.paper_sources || [],
-          paperChunks: result.paper_chunks || [],
-          rawDataOutput: result.raw_data_output ?? null,
-          citationWarnings: result.citation_warnings || [],
-          claimChecks: result.claim_checks || [],
-          claimCheckStatus: result.claim_check_status || 'not_requested',
-          messageId: ++messageIdRef.current,
-        }
+        role: 'assistant',
+        text: result.answer,
+        createdAt: new Date().toISOString(),
+        route: result.route,
+        sourceErrors: result.source_errors,
+        paperSources: result.paper_sources || [],
+        paperChunks: result.paper_chunks || [],
+        rawDataOutput: result.raw_data_output ?? null,
+        citationWarnings: result.citation_warnings || [],
+        claimChecks: result.claim_checks || [],
+        claimCheckStatus: result.claim_check_status || 'not_requested',
+        messageId: ++messageIdRef.current,
+      }
       setMessages((current) => [...current, assistantMessage])
       setEvidenceMessageId(assistantMessage.messageId)
-      setSelectedSourceId(assistantMessage.paperSources[0]?.source_id ?? null)
+      setSelectedSourceId(assistantMessage.paperSources[0] ? `${assistantMessage.messageId}:${assistantMessage.paperSources[0].source_id}` : null)
       setSelectedChunkIndex(null)
       setInspectorTab(assistantMessage.paperSources.length ? 'sources' : assistantMessage.rawDataOutput ? 'dataset' : 'details')
     } catch (requestError) {
@@ -281,7 +282,7 @@ function WorkspaceApp() {
       setError(message)
       setMessages((current) => [
         ...current,
-        { role: 'assistant', text: ` couldn’t complete that request. ${message}`, failed: true, createdAt: new Date().toISOString() },
+        { role: 'assistant', text: `I couldn’t complete that request. ${message}`, failed: true, createdAt: new Date().toISOString() },
       ])
     } finally {
       setLoading(false)
@@ -304,26 +305,26 @@ function WorkspaceApp() {
     const excerpts = source.excerpts || []
     const chunkIndex = page == null ? 0 : excerpts.findIndex((excerpt) => Number(excerpt.page_number) === page)
     setEvidenceMessageId(message?.messageId ?? messageId)
-    setSelectedSourceId(source.source_id)
+    setSelectedSourceId(`${messageId}:${source.source_id}`)
     setSelectedChunkIndex(chunkIndex >= 0 && excerpts.length ? chunkIndex : excerpts.length ? 0 : null)
     setCitationRequestId((current) => current + 1)
     setInspectorTab('sources')
     setInspectorOpen(true)
   }
 
-  function selectEvidenceSource(source) {
-    setSelectedSourceId((current) => current === source.source_id ? null : source.source_id)
+  function selectEvidenceSource(sourceKey) {
+    setSelectedSourceId((current) => current === sourceKey ? null : sourceKey)
     setSelectedChunkIndex(null)
   }
 
-  async function copyReferences(message) {
-    const sources = message?.paperSources || []
-    if (!sources.length) return
-    const citedReferences = sources.filter((source) => source.cited).map((source) => source.reference)
-    const references = (citedReferences.length ? citedReferences : sources.map((source) => source.reference)).join('\n')
+  async function copyReferences(sources) {
+    if (!sources?.length) return
+    const cited = sources.filter((source) => source.cited).map((source) => source.reference)
+    const references = (cited.length ? cited : sources.map((source) => source.reference)).join('\n')
     try {
       await navigator.clipboard.writeText(references)
-      setCopiedMessage(message.messageId)
+      setCopiedMessage(true)
+      window.setTimeout(() => setCopiedMessage(false), 1800)
     } catch {
       setError('Clipboard access is unavailable in this browser.')
     }
@@ -367,20 +368,23 @@ function WorkspaceApp() {
     : 'New research conversation'
   const latestAssistantMessage = [...messages].reverse().find((message) => message.role === 'assistant')
   const evidenceMessage = messages.find((message) => message.messageId === evidenceMessageId) || latestAssistantMessage
+
+  // Home page renders on its own, without the sidebar shell
   if (visiblePath === '/dashboard') {
     return (
       <>
         <DashboardPage
-  conversations={recentConversations}
-  onStartResearch={startResearchFromDashboard}
-  onOpenConversation={selectConversation}
-  navigate={navigate}
-  loading={loading}
-/>
+          conversations={recentConversations}
+          onStartResearch={startResearchFromDashboard}
+          onOpenConversation={selectConversation}
+          navigate={navigate}
+          loading={loading}
+        />
         {!session && loginOpen && <AuthScreen onCancel={() => setLoginOpen(false)} onAuthenticated={() => setLoginOpen(false)} />}
       </>
     )
   }
+
   return (
     <>
     <ApplicationShell
@@ -401,18 +405,21 @@ function WorkspaceApp() {
       onSignOut={signOut}
       onSignIn={requestLogin}
     >
-        {visiblePath === '/about' ? <AboutDeveloper />
-          : visiblePath === '/research-assistant' ? <div className="research-assistant-page">
+      {visiblePath === '/about' ? <AboutDeveloper />
+        : visiblePath === '/evidence' ? <EvidencePage messages={messages} onBack={() => navigate('/research-assistant')} />
+  : visiblePath === '/research-assistant' ? <div className="research-assistant-page">
+
       <header className="conversation-header">
         <div className="assistant-header-left">
           <button className="icon-button mobile-menu-button" type="button" aria-label="Open navigation" onClick={() => setMobileSidebarOpen((open) => !open)}><Icon name="menu" /></button>
           <div className="conversation-title-block">
-            <span className="conversation-eyebrow">NERIVANE WORKSPACE / RESEARCH ASSISTANT</span>
+            <span className="conversation-eyebrow">RESEARCH ASSISTANT</span>
             <h2 title={conversationTitle}>{conversationTitle}</h2>
           </div>
         </div>
         <div className="conversation-tools">
           <button className={`conversation-action evidence-toggle${inspectorOpen ? ' is-active' : ''}`} type="button" aria-expanded={inspectorOpen} aria-controls="evidence-inspector" onClick={() => setInspectorOpen((open) => !open)}><Icon name="papers" /><span>Evidence</span></button>
+          <button className="conversation-action" type="button" onClick={() => navigate('/evidence')} disabled={!messages.length} title="Open evidence on a full page"><span>Full page</span></button>
           <button className="conversation-action" type="button" onClick={shareConversation} disabled={!messages.length} title="Share conversation">{shareStatus === 'Shared' ? 'Shared' : <><Icon name="shared" /><span>Share</span></>}</button>
           <button className="conversation-action conversation-copy-action" type="button" onClick={copyConversation} disabled={!messages.length} title="Copy conversation transcript">{shareStatus === 'Copied' ? 'Copied' : 'Copy transcript'}</button>
         </div>
@@ -534,11 +541,12 @@ function WorkspaceApp() {
         onSelectTab={setInspectorTab}
         onClose={() => setInspectorOpen(false)}
         message={evidenceMessage}
+        messages={messages}
         selectedSourceId={selectedSourceId}
         selectedChunkIndex={selectedChunkIndex}
         citationRequestId={citationRequestId}
         onSelectSource={selectEvidenceSource}
-        onCopyReferences={copyReferences.bind(null, evidenceMessage)}
+        onCopyReferences={copyReferences}
         onDownloadBibtex={downloadBibtex}
         copiedMessage={copiedMessage}
       />
@@ -549,8 +557,6 @@ function WorkspaceApp() {
     </>
   )
 }
-
-
 
 function App() {
   const { loading } = useAuth()

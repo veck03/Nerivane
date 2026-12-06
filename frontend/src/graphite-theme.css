@@ -285,3 +285,55 @@
     border-color: var(--color-primary); font-weight: 600; box-shadow: var(--shadow-soft);
   }
 }
+
+:root[data-theme] {
+  .about-profile-card, .about-project-card, .about-education-card, .about-skills-card {
+    background: var(--panel-surface); border-color: var(--panel-border); box-shadow: none;
+  }
+  .about-project-card:hover { background: var(--panel-surface); border-color: var(--border-strong) !important; }
+
+  /* Body text */
+  .about-developer, .about-bio p, .about-project-card ul, .about-education-card p { color: var(--reading-text); }
+
+  /* Headings and key values */
+  .about-profile-top h2, .about-section-heading h2, .about-project-heading h3,
+  .about-education-info h3, .about-score-block strong, .about-academic-score { color: var(--reading-heading); }
+
+  /* Secondary labels */
+  .about-contact, .about-contact a, .about-section-heading > span, .about-bio h3,
+  .about-skill-group h3, .about-education-meta, .about-score-block span { color: var(--reading-muted); }
+  .about-contact a:hover { color: var(--reading-heading); background: transparent; }
+
+  /* Chips and badges */
+  .about-role, .about-project-heading > span, .about-tags > span {
+    background: var(--panel-raised); color: var(--reading-text);
+  }
+  .about-project-heading > span { border-color: var(--panel-border); }
+
+  /* Dividers */
+  .about-bio { border-top-color: var(--panel-border); }
+  .about-education-meta { border-top-color: var(--panel-border); }
+  .about-score-block { border-left-color: var(--panel-border); }
+}
+
+:root[data-theme] {
+  .dataset-result-card, .dataset-chart-card { background: var(--panel-raised); border-color: var(--panel-border); color: var(--reading-text); }
+  .dataset-result-heading strong { color: var(--reading-heading); font-size: 14px; font-weight: 600; }
+  .dataset-result-heading small { color: var(--reading-muted); font-size: 12.5px; }
+  .dataset-tool-mark { background: var(--panel-surface); color: var(--reading-text); border-color: var(--panel-border); }
+  .evidence-data-field dt { color: var(--reading-muted); font-size: 12px; font-weight: 600; }
+  .evidence-data-field dd { color: var(--reading-text); font-size: 13.5px; font-weight: 400; line-height: 1.55; }
+  .evidence-parameters, .evidence-raw-details { border-color: var(--panel-border); }
+  .evidence-parameters summary, .evidence-raw-details summary { color: var(--reading-text); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .dataset-raw-output { background: var(--panel-surface); border-color: var(--panel-border); color: var(--reading-text); font-size: 12px; line-height: 1.55; }
+  .evidence-empty strong { color: var(--reading-heading); font-size: 14px; font-weight: 600; }
+  .evidence-empty p, .evidence-partial-note { color: var(--reading-muted); font-size: 13px; }
+  .evidence-empty-mark { color: var(--reading-muted); background: var(--panel-raised); border-color: var(--panel-border); }
+
+  /* Chart cards */
+  .dataset-chart-heading h3 { color: var(--reading-heading); font-size: 15px; font-weight: 600; }
+  .dataset-chart-heading span, .dataset-chart-footnote, .dataset-chart-empty { color: var(--reading-muted); }
+  .dataset-chart-units { background: var(--panel-surface); border-color: var(--panel-border); color: var(--reading-text); }
+  .dataset-chart-gridline { stroke: var(--panel-border); }
+  .dataset-chart-axis-label, .dataset-chart-unit-label { fill: var(--reading-muted); }
+}

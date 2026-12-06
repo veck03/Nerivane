@@ -176,3 +176,8 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .nv-nav { background: oklch(0.205 0 0 / 0.96); }
 }
+
+.nv-page .nv-nav .nv-logo .nerivane-mark { background: oklch(0.922 0 0); box-shadow: none; }
+.nv-page .nv-nav .nv-logo .nerivane-mark::before,
+.nv-page .nv-nav .nv-logo .nerivane-mark::after,
+.nv-page .nv-nav .nv-logo .nerivane-mark > span { background: oklch(0.205 0 0); }

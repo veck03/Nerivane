@@ -86,11 +86,9 @@ export default function DashboardPage({ onStartResearch, loading = false, naviga
       <header className="nv-nav">
         <div className="nv-nav-inner">
           <a className="nv-logo" href="#top">
-            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
-              <path d="M12 2c1.5 3 1.5 5 0 8-1.5-3-1.5-5 0-8zm0 12c1.5 3 1.5 5 0 8-1.5-3-1.5-5 0-8zM2 12c3-1.5 5-1.5 8 0-3 1.5-5 1.5-8 0zm12 0c3-1.5 5-1.5 8 0-3 1.5-5 1.5-8 0z" fill="currentColor" />
-            </svg>
-            Nerivane
-          </a>
+  <span className="nerivane-mark" aria-hidden="true"><span /></span>
+  Nerivane
+</a>
           <nav className="nv-links" aria-label="Primary">
             <a href="#starters">Starting points</a>
             <a href="#how">How it works</a>

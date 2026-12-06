@@ -13,6 +13,7 @@ const bottomNavigation = [
 
 const pageTitles = {
   '/research-assistant': 'Research Assistant',
+  '/evidence': 'Evidence',
   '/dashboard': 'Dashboard',
   '/settings': 'Settings',
   '/about': 'About Developer',
@@ -58,7 +59,6 @@ function NavigationGroup({ title, items, currentPath, navigate, collapsed, onNav
     </div>
   )
 }
-
 export default function ApplicationShell({ children, currentPath, navigate, collapsed, onToggleCollapsed, mobileOpen, onToggleMobile, onCloseMobile, conversations, activeConversationId, onNewChat, onSelectConversation, busy, user, appRole = 'member', onSignOut, onSignIn }) {
   const [conversationSearch, setConversationSearch] = useState('')
   const pageTitle = pageTitles[currentPath] || 'Workspace'
@@ -68,7 +68,7 @@ export default function ApplicationShell({ children, currentPath, navigate, coll
     <button className="sidebar-scrim" type="button" aria-label="Close navigation" onClick={onCloseMobile} />
     <aside className="app-sidebar" aria-label="Main navigation">
       <div className="sidebar-brand-row">
-        <a className="sidebar-brand" href="/dashboard" aria-label={collapsed ? 'Expand sidebar' : 'Nerivane home'} title={collapsed ? 'Expand sidebar' : undefined} onClick={(event) => { event.preventDefault(); if (collapsed) { onToggleCollapsed(); return } navigate('/dashboard'); onCloseMobile() }}>
+        <a className="sidebar-brand" href="/dashboard" aria-label={collapsed ? 'Expand sidebar' : 'Nerivane home'} title={collapsed ? 'Expand sidebar' : 'Back to home'} onClick={(event) => { event.preventDefault(); if (collapsed) { onToggleCollapsed(); return } navigate('/dashboard'); onCloseMobile() }}>
           <span className="nerivane-mark" aria-hidden="true"><span /></span>{!collapsed && <span className="sidebar-brand-name">Nerivane</span>}
         </a>
         <button className="icon-button sidebar-close" type="button" aria-label="Close navigation" onClick={onCloseMobile}><Icon name="close" /></button>
@@ -76,7 +76,7 @@ export default function ApplicationShell({ children, currentPath, navigate, coll
       </div>
       <div className="sidebar-scroll-area">
         <button className="new-chat-button" type="button" onClick={onNewChat} title={collapsed ? 'New chat' : undefined} disabled={busy}><Icon name="plus" />{!collapsed && <span>New Chat</span>}</button>
-        <NavigationGroup title="Main" items={mainNavigation} currentPath={currentPath} navigate={navigate} collapsed={collapsed} onNavigate={onCloseMobile} />
+        
         {!collapsed && <section className="conversation-history" aria-label="Recent conversations">
           <div className="history-heading"><span className="sidebar-section-label">History</span><span className="history-count">{conversations.length || ''}</span></div>
           <label className="conversation-search"><Icon name="search" /><span className="sr-only">Search conversations</span><input value={conversationSearch} onChange={(event) => setConversationSearch(event.target.value)} placeholder="Search conversations" />{conversationSearch && <button type="button" aria-label="Clear search" onClick={() => setConversationSearch('')}><Icon name="close" /></button>}</label>
