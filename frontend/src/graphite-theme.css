@@ -269,3 +269,19 @@
   .evidence-text-action, .evidence-count, .evidence-cited-tag { font-size: 12px; font-weight: 600; color: var(--reading-text); background: var(--panel-raised); border-color: var(--panel-border); }
   .evidence-text-action:hover { color: var(--reading-heading); background: var(--surface-hover-strong); }
 }
+
+:root[data-theme] {
+  .nerivane-mark { background: var(--color-primary); border: 0; box-shadow: none; }
+  .sidebar-brand:hover .nerivane-mark { filter: brightness(.92); }
+}
+
+:root[data-theme] {
+  .theme-selector { background: var(--surface-container); border: 1px solid var(--border-strong); padding: 4px; gap: 4px; }
+  .theme-selector button { color: var(--content-secondary); background: transparent; border: 1px solid transparent; font-weight: 500; }
+  .theme-selector button:hover { color: var(--content-primary); background: var(--surface-hover-strong); }
+  .theme-selector button.is-selected,
+  .theme-selector button.is-selected:hover {
+    color: var(--content-on-primary); background: var(--color-primary);
+    border-color: var(--color-primary); font-weight: 600; box-shadow: var(--shadow-soft);
+  }
+}

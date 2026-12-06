@@ -156,3 +156,23 @@
 }
 .nv-nav-link:hover { background: oklch(0.32 0 0); }
 @media (max-width: 720px) { .nv-nav-inner { grid-template-columns: 1fr auto; } }
+
+.nv-nav {
+  background: rgba(23, 23, 23, 0.72);              /* fallback for older browsers */
+  background: oklch(0.205 0 0 / 0.72);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  isolation: isolate;
+}
+/* The blur lives on a pseudo-element, which survives deploy builds and sticky quirks better than a filter on the nav itself */
+.nv-nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+/* If a browser still can't blur, the bar becomes nearly solid instead of see-through */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .nv-nav { background: oklch(0.205 0 0 / 0.96); }
+}
